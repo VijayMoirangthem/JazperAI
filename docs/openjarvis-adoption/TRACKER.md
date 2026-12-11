@@ -16,6 +16,6 @@ Branch `claude/resource-aware-agents`. Nothing is merged or deployed.
 | C1 | SKILL.md standard + Hermes importer | [C1](C1-skills-standard-import.md) | built | (this commit) | 46 new (shared with C2); Hermes tree: 58/58 files parse | run migration 0022, dry-run, import two, review one, use it |
 | C2 | Skill trust tiers + capability list | [C2](C2-skill-trust-tiers.md) | built | (this commit) | scanner, trust rules, review flow covered by the same 46 | import a skill that mentions sending mail: refused until reviewed |
 | C4 | Speech back-end registry with fallback | [C4](C4-speech-fallback.md) | built | (this commit) | 19 new; voice2 + data-boundary + stt neighbours pass (37 total) | simulate Edge TTS outage |
-| C5 | Declarative operators for scheduled bots | [C5](C5-operators.md) | todo | | | one operator running on schedule |
+| C5 | Declarative operators for scheduled bots | [C5](C5-operators.md) | built | (this commit) | 29 backend + 2 mobile new; mobile 353 passed, tsc clean | enable one operator; run at schedule; state survives restart |
 
 Build order and reasons: [00-master-plan.md](00-master-plan.md#3-order-and-dependencies). Live checks are collected in [LIVE-CHECKLIST.md](LIVE-CHECKLIST.md).

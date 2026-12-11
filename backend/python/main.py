@@ -262,6 +262,9 @@ async def lifespan(app: FastAPI):
         from knowledge import service as _kindex
         _sched.add_job(_kindex.sync_job, IntervalTrigger(minutes=10), id="__knowledge_sync__", name="Mail/Drive/Calendar index sync", replace_existing=True,
                        misfire_grace_time=300, max_instances=1, next_run_time=_dt.now().astimezone() + _td(seconds=120))
+        from operators import manager as _ops
+        _ops.reconcile(_sched)
+        _sched.add_job(_ops.reconcile, IntervalTrigger(minutes=5), args=[_sched], id="__operators_reload__", name="Reload operator files", replace_existing=True, misfire_grace_time=120)
         from core.services import warmup as _warmup
         _sched.add_job(_warmup.warm_all, "date", run_date=_dt.now().astimezone() + _td(seconds=8), id="__warmup__", name="Start-up warm-up", replace_existing=True)
         from core.durable import get_checkpointer

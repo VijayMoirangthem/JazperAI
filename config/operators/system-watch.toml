@@ -1,0 +1,15 @@
+# Example operator. Switch it on with enabled = true; the file is re-read every 5 minutes.
+id = "system-watch"
+name = "System watch"
+enabled = false
+deliver = "phone"          # none | phone: send the reply to your phone when the run succeeds
+timeout_s = 120
+state_keys = ["last_summary"]
+
+[schedule]
+interval_minutes = 120
+
+[agent]
+bot = "jasper"
+prompt = """Check the system status and the pending approvals. If everything is healthy and nothing is waiting, reply with the single word OK.
+Otherwise reply in two short sentences saying what needs attention. Compare with your saved last_summary and say nothing new if it is unchanged."""

@@ -17,3 +17,4 @@ Keep their licence header on any file taken.
 | 2026-12-12 | skills/security.py (trust tiers, capability list) | backend/python/agents/skill_scan.py, skills.py | idea only (tiers and capability names are ours; scanner patterns are ours) |
 | 2026-12-12 | skills parser (strict + tolerant pass) | backend/python/agents/skill_format.py | idea only (our own parser with hard size/character limits) |
 | 2026-12-12 | speech/ (back-end registry) | backend/python/core/speech_backends.py | idea only (our chain, breaker and OpenAI-style adapter) |
+| 2026-12-12 | operators/ (TOML specs, manager, state) | backend/python/operators/, config/operators/ | idea only (our strict schema, SQLite state, auto-pause, runs through run_bot) |

@@ -1,0 +1,15 @@
+# Example operator: reports the health of the local Mail/Drive/Calendar index once a day. Needs the index switched on.
+id = "knowledge-curator"
+name = "Index health"
+enabled = false
+deliver = "none"
+timeout_s = 90
+state_keys = ["last_documents"]
+
+[schedule]
+cron = "30 8 * * *"        # 08:30 UTC
+
+[agent]
+bot = "jasper"
+prompt = """Look at the status of the mail/Drive/calendar index. Report in one sentence: how many documents it holds, when it last synced, and any source that is failing.
+Compare with last_documents and mention growth or shrinkage."""

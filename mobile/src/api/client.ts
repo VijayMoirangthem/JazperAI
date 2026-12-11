@@ -18,6 +18,7 @@ import {
   EventsResponse,
   BoundaryReport,
   DigestResponse,
+  OperatorItem,
   DigestSettings,
   IndexStatus,
   StandingRule,
@@ -317,6 +318,14 @@ export class JasperClient {
 
   async revokeStandingRule(id: number, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ revoked: boolean }> {
     return this.request<{ revoked: boolean }>(`/remote/v1/standing-rules/${id}`, { method: 'DELETE' }, true, deviceCredentials);
+  }
+
+  async getOperators(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ operators: OperatorItem[] }> {
+    return this.request<{ operators: OperatorItem[] }>('/remote/v1/operators', {}, true, deviceCredentials);
+  }
+
+  async operatorAction(id: string, action: 'pause' | 'resume' | 'run', deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ ok?: boolean; paused?: boolean }> {
+    return this.request<{ ok?: boolean; paused?: boolean }>(`/remote/v1/operators/${encodeURIComponent(id)}/${action}`, { method: 'POST' }, true, deviceCredentials);
   }
 
   async getDigest(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<DigestResponse> {

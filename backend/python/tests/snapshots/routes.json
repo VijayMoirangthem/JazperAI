@@ -2873,6 +2873,10 @@
  ],
  [
   "GET",
+  "/remote/v1/operators"
+ ],
+ [
+  "GET",
   "/remote/v1/standing-rules"
  ],
  [
@@ -5054,6 +5058,18 @@
  [
   "POST",
   "/remote/v1/index/sync"
+ ],
+ [
+  "POST",
+  "/remote/v1/operators/{op_id}/pause"
+ ],
+ [
+  "POST",
+  "/remote/v1/operators/{op_id}/resume"
+ ],
+ [
+  "POST",
+  "/remote/v1/operators/{op_id}/run"
  ],
  [
   "POST",

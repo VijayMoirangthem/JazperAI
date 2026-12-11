@@ -24,3 +24,11 @@ Schema validation (good/bad/hostile), schedule registration with a fake schedule
 
 ## Live checks
 Enable one operator; its run appears at the scheduled time; state survives a restart.
+
+## Built (2026-12-12)
+* `backend/python/operators/` (`spec.py`, `store.py`, `runner.py`, `manager.py`); files in `config/operators/*.toml` are re-read every 5 minutes (job `__operators_reload__`) and at start-up; jobs are `__op_<id>__`.
+* Strict schema: unknown keys rejected; interval 5-10080 min or a 5-field cron; prompt 10-2000 chars; `deliver` = none|phone; up to 8 `state_keys`. State is passed to the bot as data and read back from a final `STATE: {...}` line (only declared keys, short values).
+* Safety: runs through `jasper_tools.run_bot` (tool limits, approvals, loop guard); a run-now/tick within 60 s of the last start is refused; 3 failures in a row pause it and send a phone notice; run history keeps 50 runs per operator.
+* Shipped examples (both `enabled = false`): `system-watch.toml`, `knowledge-curator.toml`. The digest is NOT an operator: it already runs through the briefing scheduler (C3), so there was nothing to gain by wrapping it.
+* Phone: Settings -> Scheduled helpers (list, pause, resume, run now). Enabling an operator is done by editing its file on the PC, on purpose.
+* Not enforced in code: "operators cannot create other operators" is stated in the prompt and by the fact that no tool writes to `config/operators`; the file-write tool is workspace-restricted. Worth one live check.

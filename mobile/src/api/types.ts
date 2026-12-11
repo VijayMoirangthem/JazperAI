@@ -134,6 +134,28 @@ export interface StandingRule {
   active: boolean;
 }
 
+export interface OperatorRun {
+  started: number;
+  ms: number;
+  ok: number;
+  error: string;
+  output: string;
+}
+
+export interface OperatorItem {
+  id: string;
+  name: string;
+  enabled: boolean;
+  schedule?: string;
+  bot?: string;
+  deliver?: string;
+  paused?: boolean;
+  paused_reason?: string | null;
+  failures?: number;
+  last_run?: OperatorRun | null;
+  error?: string;
+}
+
 export interface DigestItem {
   id: number;
   kind: 'morning' | 'evening' | string;

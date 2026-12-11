@@ -218,6 +218,12 @@ export default function SettingsScreen() {
               <Text style={styles.rowDesc}>Which services receive your messages, voice and memory, and how to stop each</Text>
             </View>
           </Pressable>
+          <Pressable onPress={() => router.push('/operators' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Scheduled helpers">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Scheduled helpers</Text>
+              <Text style={styles.rowDesc}>Small jobs Jasper runs on a timer. Pause, resume or run one now</Text>
+            </View>
+          </Pressable>
           <Pressable onPress={() => router.push('/digest' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Daily briefing">
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>Daily briefing</Text>

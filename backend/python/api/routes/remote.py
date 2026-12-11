@@ -336,6 +336,38 @@ async def phone_digest_settings(body: DigestSettingsIn, d: dict = Depends(device
     return await asyncio.to_thread(_digest_settings)
 
 
+@router.get("/operators")
+async def phone_operators(d: dict = Depends(device)):
+    """Scheduled helpers defined in config/operators/*.toml: schedule, last run, paused state; files that were rejected are listed with the reason."""
+    from operators import manager
+    return {"operators": await asyncio.to_thread(manager.listing)}
+
+
+@router.post("/operators/{op_id}/pause")
+async def phone_operator_pause(op_id: str, d: dict = Depends(device)):
+    from operators import manager
+    if not await asyncio.to_thread(manager.pause, op_id, True):
+        raise HTTPException(404, "no such operator")
+    return {"paused": True}
+
+
+@router.post("/operators/{op_id}/resume")
+async def phone_operator_resume(op_id: str, d: dict = Depends(device)):
+    from operators import manager
+    if not await asyncio.to_thread(manager.pause, op_id, False):
+        raise HTTPException(404, "no such operator")
+    return {"paused": False}
+
+
+@router.post("/operators/{op_id}/run")
+async def phone_operator_run(op_id: str, d: dict = Depends(device)):
+    from operators import manager
+    res = await manager.run_now(op_id)
+    if res.get("error") == "no such operator":
+        raise HTTPException(404, "no such operator")
+    return res
+
+
 @router.get("/notifications")
 async def notifications(d: dict = Depends(device)):
     from api.routes import notifications as n
