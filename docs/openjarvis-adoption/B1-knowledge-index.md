@@ -31,7 +31,9 @@ Package `backend/python/knowledge/`:
 | `sync_gmail.py` / `sync_drive.py` / `sync_calendar.py` | incremental sync using our existing Google clients; no new auth |
 | `service.py` | background loop (APScheduler job), status, settings, exclusions, wipe |
 | `tool.py` | the `knowledge_search` tool wrapper |
-API (local): `GET /api/knowledge/status`, `POST /api/knowledge/search`, `POST /api/knowledge/resync`, `DELETE /api/knowledge` (wipe), `GET/PUT /api/knowledge/settings`. Phone: `GET /remote/v1/knowledge/status` for the System health screen.
+API (built; `/api/knowledge` was already taken by the knowledge-base feature, so this one lives at `/api/index`): `GET /api/index/status`, `POST /api/index/search`, `POST /api/index/sync`, `PUT /api/index/settings`, `POST|DELETE /api/index/exclusions`, `DELETE /api/index` (wipe). Phone: `GET|PUT|DELETE /remote/v1/index`, `POST /remote/v1/index/sync`.
+
+**Built vs designed (2026-12-12):** everything above exists except PDF text extraction (Drive cannot export PDFs as text; PDFs are skipped), embeddings/RRF (waits for a provider choice) and the exclusions UI (API only). The index is **off by default**: switch it on with `PUT /api/index/settings {"enabled": true}` (or the phone screen); the first sync backfills 90 days in time-boxed passes every 10 minutes. Measured on this PC with synthetic mail (5,000 items, about 1.4 KB each, 10,000 chunks): ingest 7.5 s, unchanged re-ingest 6.3 s, search 26-128 ms, database 19 MB.
 
 ## Schema (SQLite)
 * `documents(doc_id PK, source, kind, title, author, participants, ts, thread_id, url, labels, content_hash, indexed_at, deleted INTEGER)`

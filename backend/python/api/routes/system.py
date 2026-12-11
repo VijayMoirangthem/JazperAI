@@ -77,6 +77,13 @@ async def health():
     return {"ok": all(c["ok"] for c in checks.values()), "checks": checks}
 
 
+@router.get("/traces/summary")
+async def traces_summary(days: float = 7):
+    """Speed and routing numbers from the per-turn traces (no message text is ever stored)."""
+    from core import traces
+    return await asyncio.to_thread(traces.summary, max(0.04, min(days, 90)))
+
+
 @router.get("/data-boundaries")
 async def data_boundaries():
     """Where data leaves this PC, derived from the live configuration (names, hosts and counts only; never keys or content)."""

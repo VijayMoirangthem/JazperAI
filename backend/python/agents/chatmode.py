@@ -65,6 +65,8 @@ DOMAINS: dict[str, tuple[re.Pattern, list[str]]] = {
                ["remember", "list_skills", "view_skill", "save_skill"]),
     "connect": (re.compile(r"\b(connect(?:ors?|ions?)?|integrations?|plug-?in|smarter|upgrade)\b", re.I),
                 ["list_connections", "suggest_connectors", "capability_plan"]),
+    "search": (re.compile(r"\b(what did|which (?:email|mail|doc|file)|who (?:said|wrote|mentioned)|search (?:my )?(?:mail|emails?|inbox|drive)|mentions?|mentioned|regarding|baare mein|kya kaha|kya likha)\b", re.I),
+               ["knowledge_search", "google", "find_file"]),
     "chat": (re.compile(r"\b(clear chat|clear the chat|delete (this )?chat)\b", re.I), ["clear_chat"]),
 }
 CORE = ["ask_bot", "capability_plan", "find_bot"]   # always offered: delegation covers anything the subset misses

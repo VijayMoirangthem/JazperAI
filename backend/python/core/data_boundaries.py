@@ -99,6 +99,17 @@ def _phone_link(s: dict) -> list[dict]:
                  "Revoke the device in Settings > Devices", "nothing is exposed on the public internet")]
 
 
+def _knowledge_index(s: dict) -> list[dict]:
+    k = s.get("knowledge")
+    if not k:
+        return []
+    on = bool(k.get("enabled"))
+    return [flow("knowledge", "Local mail/Drive/Calendar index", "this PC only (storage/knowledge)", "a searchable copy of your mail, Drive and calendar text; key-like strings are redacted",
+                 "active" if on else "off", "info", "kept in sync every 10 minutes while switched on",
+                 "Settings > Mail & Drive index: switch off, or Delete my copy",
+                 f"{k.get('documents', 0)} items, {k.get('size_mb', 0)} MB; not encrypted by Jazper (use BitLocker)" if on else "switched off: nothing is copied")]
+
+
 def _push(s: dict) -> list[dict]:
     n = int(s.get("push_tokens", 0))
     return [flow("push", "Phone push notifications", "exp.host (Expo push service)", "a short title (60 characters) and a short body (100 characters) of each notification",
@@ -124,7 +135,7 @@ def _no_telemetry(s: dict) -> list[dict]:
                  "Jazper has no analytics or crash reporting that leaves the PC")]
 
 
-FLOWS: list[Callable[[dict], list[dict]]] = [_chat_models, _speech_to_text, _text_to_speech, _embeddings, _google, _connectors, _push, _web_search, _phone_link, _local_stores, _no_telemetry]
+FLOWS: list[Callable[[dict], list[dict]]] = [_chat_models, _speech_to_text, _text_to_speech, _embeddings, _google, _connectors, _knowledge_index, _push, _web_search, _phone_link, _local_stores, _no_telemetry]
 
 
 def build(snapshot: dict) -> dict:
@@ -180,6 +191,12 @@ async def collect() -> dict:
         snap["google_accounts"] = (await aio.fetch("SELECT count(*) AS n FROM gmail_tokens"))[0]["n"]
     except Exception:  # noqa: BLE001
         snap["google_accounts"] = 0
+    try:
+        from knowledge import service as ksvc
+        ks = ksvc.status()
+        snap["knowledge"] = {"enabled": ks["enabled"], "documents": ks["total_documents"], "size_mb": ks["size_mb"]}
+    except Exception:  # noqa: BLE001
+        snap["knowledge"] = None
     try:
         from memory.db import aio
         snap["push_tokens"] = (await aio.fetch("SELECT count(*) AS n FROM shared.devices WHERE NOT revoked AND push_token LIKE 'ExponentPushToken%'"))[0]["n"]

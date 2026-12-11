@@ -10,3 +10,5 @@ Keep their licence header on any file taken.
 | 2026-12-12 | src/openjarvis/security/ssrf.py | backend/python/core/ssrf.py | adapted (address classification and embedded-IPv4 handling only; resolve-all, IP pinning, manual redirects and caps are ours) |
 | 2026-12-12 | security/data_boundary_audit.py | backend/python/core/data_boundaries.py | idea only (their scan is a config diagnostic; ours is a live flow report) |
 | 2026-12-12 | evals/scorers/_checklist.py | backend/python/evalset/judge.py | idea only (yes/no checklist with reasons; prompt, parsing, caching, budget are ours) |
+| 2026-12-12 | traces/ (TraceStore, TraceCollector, TraceAnalyzer) | backend/python/core/traces.py | idea only (their per-step traces; ours is one row per turn, no text) |
+| 2026-12-12 | connectors/pipeline.py, tools/storage/sqlite_memory.py, hybrid search | backend/python/knowledge/ | idea only (SQLite FTS5 + BM25 + filters + RRF-ready; implementation is ours) |

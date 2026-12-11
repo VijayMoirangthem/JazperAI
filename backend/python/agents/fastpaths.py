@@ -334,6 +334,13 @@ def match(slug: str, text: str, history=None, attachments=None):
     t = text.strip()
     if len(t) > 400:
         return None
+    try:  # content questions about mail/Drive: answered from the local index when it is on, fresh and has hits; live state questions are untouched
+        from knowledge import fast as _kfast
+        k = _kfast.match(t)
+        if k:
+            return k
+    except Exception:  # noqa: BLE001 - the index must never break chat
+        pass
     if EMAIL.search(t) and not (CLEAR.search(t) or USAGE.search(t) or HEALTH.search(t) or SMARTER.search(t)):
         from agents import email_fast
         if email_fast.is_read_request(t):  # answered from the REAL mailbox (the model must never invent emails)

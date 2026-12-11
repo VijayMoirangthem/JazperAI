@@ -130,11 +130,36 @@ async def _empty_events() -> AsyncIterator[dict]:
     yield  # makes this an (empty) async generator
 
 
-async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attachment], tier: str | None = None) -> AsyncIterator[str]:
+async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attachment], tier: str | None = None, channel: str = "app") -> AsyncIterator[str]:
+    """Runs one turn and records a trace of it (route, tools, timings; never any text). The write happens after the reply, in the background."""
+    from core import traces
+    from core.language import detect
+    tr, tok = traces.begin(channel=channel, slug=slug, lang=detect(text), user_chars=len(text))
+    try:
+        async for line in _speak_inner(r, slug, history, text, atts, tier):
+            traces.observe_line(tr, line)
+            yield line
+    except asyncio.CancelledError:
+        if tr:
+            tr.error = tr.error or "cancelled"
+        raise
+    finally:
+        try:
+            traces.end(tok)
+        except ValueError:  # generator finalised in another context: the trace itself is still ours
+            pass
+        traces.fire(tr)
+
+
+async def _speak_inner(r, slug: str, history: list[Turn], text: str, atts: list[Attachment], tier: str | None = None) -> AsyncIterator[str]:
+    from core import traces
     system, default_tier = _persona(slug)
+    traces.note(tier=tier or default_tier)
     fast = fastpaths.match(slug, text, history, atts)  # known intents (Drive files, clear chat, usage, health, email) run deterministically: instant and model-independent
     # Memory is only worth waiting for when the model will actually use it: not for deterministic answers, not for a bare greeting.
     want_memory = fast is None and len(text.split()) > 2
+    if fast is not None:
+        traces.note(route="fast")
 
     # Memory layers, embedded once: founder facts (shared by all bots), this bot's own lessons, its group's memory, company-wide memory. Never blocks the chat.
     try:
@@ -161,6 +186,7 @@ async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attach
         got = await asyncio.wait_for(consolidate.recall_multi(text, spec), timeout=0.8)  # a warm lookup takes ~0.4 s; never make the founder wait longer than this for memory
         for ns, title in (("fact", "What you know about the founder"), (f"bot.{slug}", "Lessons from your own past work"), (f"group.{grp}", "Your group's shared memory"), ("org", "Company-wide memory")):
             if got.get(ns):
+                traces.note(memory_used=True)
                 system = f"{system}\n\n{title}:\n" + "\n".join(f"- {f}" for f in got[ns])
     except Exception:
         pass  # includes TimeoutError: memory must never break a conversation
@@ -185,6 +211,7 @@ async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attach
                 plain_done = False
                 if fast is None and slug == "jasper" and not atts and not chatmode.needs_tools(text):
                     # plain conversation: answered at once with a short prompt; falls back to the tool loop if the model needs a tool
+                    traces.note(plain_tried=True)
                     try:
                         async for ev in _plain_stream(r, slug, system, msgs):
                             if ev.get("fallback"):
@@ -202,8 +229,11 @@ async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attach
                             raise
                         # failed before any text (provider hiccup): the full tool loop gets its own provider fallbacks
                 if plain_done:
+                    traces.note(route="plain", tier="light")
                     events = _empty_events()
                 else:
+                    if (traces.current() or traces.TurnTrace()).plain_tried:
+                        traces.note(route="plain_fallback")
                     only = None if fast else chatmode.tool_subset(text, jasper_tools.tools_for(slug))  # fewer tool descriptions = a shorter prompt
                     events = fast() if fast else jasper_tools.stream_with_tools(r, system, msgs, tier or default_tier, agent=slug, only=only)
                 async for ev in events:
@@ -243,11 +273,15 @@ async def _speak(r, slug: str, history: list[Turn], text: str, atts: list[Attach
 
 @router.post("/stream")
 async def stream(body: ChatIn):
+    return await _stream(body, "app")
+
+
+async def _stream(body: ChatIn, channel: str):
     from core import health_stats
     health_stats.touch("chat")  # background jobs (the nightly quality run) stay out of the way while you chat
     async def gen():
         r = await get_router()
-        async for line in _speak(r, body.slug, body.history, body.text, body.attachments, body.tier):
+        async for line in _speak(r, body.slug, body.history, body.text, body.attachments, body.tier, channel):
             yield line
     return StreamingResponse(gen(), media_type="application/x-ndjson")
 

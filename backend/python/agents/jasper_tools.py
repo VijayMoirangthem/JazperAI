@@ -16,7 +16,8 @@ from collections.abc import AsyncIterator
 from agents import comms, connector, orgchart, skills, workspaces
 from agents.registry import BotDef, registry
 from agents import loop_guard
-from core import finops, hitl, untrusted
+from knowledge import tool as knowledge_tool
+from core import finops, hitl, traces, untrusted
 from core.llm.types import LLMRequest, Usage
 from hub.hub import ToolError, hub
 
@@ -68,6 +69,7 @@ HELP = {
     "evaluate_bot": "evaluate_bot {slug} : run the interview + benchmark (clearance from probation) in the background; results appear in the bot ID card",
     "improve_bot": "improve_bot {slug} : performance-improvement plan: propose a better prompt, benchmark it, apply only if it scores clearly higher (asks approval)",
     "alerts": "alerts {} : open alerts and recent incidents with their runbook (what is wrong now and how to fix it)",
+    "knowledge_search": knowledge_tool.HELP,
     "list_skills": "list_skills {} : the shared skill library (name: when to use)",
     "view_skill": "view_skill {name} : load a skill's step-by-step procedure before doing that kind of task",
     "save_skill": "save_skill {name,description,body} : create or improve a reusable skill (numbered steps, no secrets)",
@@ -75,7 +77,7 @@ HELP = {
 FS = ["fs_roots", "fs_list", "fs_read", "fs_search", "fs_write"]
 LEADS = {"ceo-create-origins", "ceo-baeit", "lead-boardmint", "vp-tech-ops"}
 TOOLS_FOR: dict[str, list[str]] = {
-    "jasper": ["list_org", "find_bot", "remember", "clear_chat", "google", "open_file", "find_file", "list_viewers", "viewer_gaps", "add_viewer", "capability_plan", "gaps", "diagnose", "llm_status", "llm_fix", "system_status", "read_logs", *FS, "ask_bot", "bot_stats", "create_bot", "edit_bot_prompt", "run_chaos", "slo", "list_connections", "suggest_connectors", "alerts", "evaluate_bot", "improve_bot", "hold_meeting", "build_feature", "feature_status", "merge_feature", "list_skills", "view_skill", "save_skill"],  # raw MCP tools are deliberately not Jasper's: it delegates (messenger, connector, leads)
+    "jasper": ["list_org", "find_bot", "remember", "clear_chat", "google", "open_file", "find_file", "list_viewers", "viewer_gaps", "add_viewer", "capability_plan", "gaps", "diagnose", "llm_status", "llm_fix", "system_status", "read_logs", *FS, "ask_bot", "bot_stats", "create_bot", "edit_bot_prompt", "run_chaos", "slo", "list_connections", "suggest_connectors", "alerts", "evaluate_bot", "improve_bot", "hold_meeting", "build_feature", "feature_status", "merge_feature", "list_skills", "view_skill", "save_skill", "knowledge_search"],  # raw MCP tools are deliberately not Jasper's: it delegates (messenger, connector, leads)
     "connector": ["google", "open_file", "capability_plan", "list_connections", "suggest_connectors", "connect", "test_connection", "find_tool", "use_tool", "list_skills", "view_skill", "save_skill"],
     "messenger": ["find_tool", "use_tool", "list_connections", "ask_bot", "list_skills", "view_skill"],
     "bot-reviewer": ["list_org", "bot_stats", "evaluate_bot", "improve_bot", "alerts", "list_skills", "view_skill"],
@@ -163,6 +165,8 @@ def _ext(source: str, agent: str, result: str, always: bool = True) -> str:
 async def run_tool(name: str, args: dict, agent: str) -> str:
     if name not in tools_for(agent):
         return f"error: tool {name} is not available to {agent}"
+    if name == "knowledge_search":
+        return _ext("knowledge", agent, await knowledge_tool.run(args))  # mail/Drive text is untrusted data: tagged, scanned, taints the request
     if name == "list_org":
         return _clip("\n".join(f"{g['label']}: " + "; ".join(_bot_line(b) for b in g["bots"]) for g in (await orgchart.tree())["groups"]), 3500)
     if name == "bot_stats":
@@ -697,6 +701,7 @@ async def _rounds(r, slug: str, system: str, msgs: list[dict], tier: str, trace:
         verdict = loop_guard.check(name, args)
         if verdict.blocked:  # same call again and again (or tools ping-ponging): stop and say why instead of burning rounds
             await comms.log(slug, "system", "event", "loop guard blocked: " + verdict.reason)
+            traces.note(loop_blocked=1)
             yield {"tool": {"name": name, "label": label, "status": "error", "result": "stopped: " + verdict.reason}}
             yield {"delta": loop_guard.stop_text(verdict)}
             if last_usage:

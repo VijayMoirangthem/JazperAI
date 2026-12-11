@@ -49,6 +49,7 @@ from api.routes import resume as resume_route
 from api.routes import suggestions as suggestions_route
 from api.routes import automation as automation_route
 from api.routes import knowledge as knowledge_route
+from api.routes import knowledge_index as knowledge_index_route
 from api.routes import cover_letter as cover_letter_route
 from api.routes import contacts as contacts_route
 from api.routes import planner as planner_route
@@ -258,6 +259,9 @@ async def lifespan(app: FastAPI):
         from evalset import nightly as _nightly
         _sched.add_job(_nightly.run_nightly, _Cron(hour=3, minute=30), id="__eval_nightly__", name="Nightly quality + speed run", replace_existing=True,
                        misfire_grace_time=3600, max_instances=1)
+        from knowledge import service as _kindex
+        _sched.add_job(_kindex.sync_job, IntervalTrigger(minutes=10), id="__knowledge_sync__", name="Mail/Drive/Calendar index sync", replace_existing=True,
+                       misfire_grace_time=300, max_instances=1, next_run_time=_dt.now().astimezone() + _td(seconds=120))
         from core.services import warmup as _warmup
         _sched.add_job(_warmup.warm_all, "date", run_date=_dt.now().astimezone() + _td(seconds=8), id="__warmup__", name="Start-up warm-up", replace_existing=True)
         from core.durable import get_checkpointer
@@ -374,6 +378,7 @@ app.include_router(resume_route.router,         prefix="/api/resume",         ta
 app.include_router(suggestions_route.router,    prefix="/api/suggestions",    tags=["suggestions"])
 app.include_router(automation_route.router,     prefix="/api/automation",     tags=["automation"])
 app.include_router(knowledge_route.router,      prefix="/api/knowledge",      tags=["knowledge"])
+app.include_router(knowledge_index_route.router, prefix="/api/index",          tags=["knowledge-index"])
 app.include_router(cover_letter_route.router,   prefix="/api/cover-letter",   tags=["cover-letter"])
 app.include_router(contacts_route.router,       prefix="/api/contacts",       tags=["contacts"])
 app.include_router(planner_route.router,        prefix="/api/planner",        tags=["planner"])

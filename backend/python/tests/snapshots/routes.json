@@ -113,6 +113,14 @@
  ],
  [
   "DELETE",
+  "/api/index"
+ ],
+ [
+  "DELETE",
+  "/api/index/exclusions"
+ ],
+ [
+  "DELETE",
   "/api/interview-prep/sessions/{session_id}"
  ],
  [
@@ -385,6 +393,14 @@
  ],
  [
   "DELETE",
+  "/api/v1/index"
+ ],
+ [
+  "DELETE",
+  "/api/v1/index/exclusions"
+ ],
+ [
+  "DELETE",
   "/api/v1/interview-prep/sessions/{session_id}"
  ],
  [
@@ -598,6 +614,10 @@
  [
   "DELETE",
   "/remote/v1/features/{rid}"
+ ],
+ [
+  "DELETE",
+  "/remote/v1/index"
  ],
  [
   "GET",
@@ -1153,6 +1173,10 @@
  ],
  [
   "GET",
+  "/api/index/status"
+ ],
+ [
+  "GET",
   "/api/interview-prep/sessions"
  ],
  [
@@ -1538,6 +1562,10 @@
  [
   "GET",
   "/api/system/selfcheck"
+ ],
+ [
+  "GET",
+  "/api/system/traces/summary"
  ],
  [
   "GET",
@@ -2137,6 +2165,10 @@
  ],
  [
   "GET",
+  "/api/v1/index/status"
+ ],
+ [
+  "GET",
   "/api/v1/interview-prep/sessions"
  ],
  [
@@ -2597,6 +2629,10 @@
  ],
  [
   "GET",
+  "/api/v1/system/traces/summary"
+ ],
+ [
+  "GET",
   "/api/v1/task-priority"
  ],
  [
@@ -2802,6 +2838,10 @@
  [
   "GET",
   "/remote/v1/features/{rid}"
+ ],
+ [
+  "GET",
+  "/remote/v1/index"
  ],
  [
   "GET",
@@ -3526,6 +3566,18 @@
  [
   "POST",
   "/api/ide/terminal/{session_id}/run"
+ ],
+ [
+  "POST",
+  "/api/index/exclusions"
+ ],
+ [
+  "POST",
+  "/api/index/search"
+ ],
+ [
+  "POST",
+  "/api/index/sync"
  ],
  [
   "POST",
@@ -4333,6 +4385,18 @@
  ],
  [
   "POST",
+  "/api/v1/index/exclusions"
+ ],
+ [
+  "POST",
+  "/api/v1/index/search"
+ ],
+ [
+  "POST",
+  "/api/v1/index/sync"
+ ],
+ [
+  "POST",
   "/api/v1/interview-prep/generate"
  ],
  [
@@ -4949,6 +5013,10 @@
  ],
  [
   "POST",
+  "/remote/v1/index/sync"
+ ],
+ [
+  "POST",
   "/remote/v1/pair/complete"
  ],
  [
@@ -5018,6 +5086,10 @@
  [
   "PUT",
   "/api/ide/file"
+ ],
+ [
+  "PUT",
+  "/api/index/settings"
  ],
  [
   "PUT",
@@ -5129,6 +5201,10 @@
  ],
  [
   "PUT",
+  "/api/v1/index/settings"
+ ],
+ [
+  "PUT",
   "/api/v1/jobs/{job_id}"
  ],
  [
@@ -5210,6 +5286,10 @@
  [
   "PUT",
   "/remote/v1/bots/{slug}/look"
+ ],
+ [
+  "PUT",
+  "/remote/v1/index"
  ],
  [
   "WS",

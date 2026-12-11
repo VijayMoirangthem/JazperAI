@@ -181,8 +181,8 @@ async def bots(d: dict = Depends(device)):
 @router.post("/chat/stream")
 async def chat_stream(body: dict, d: dict = Depends(device)):
     """Same NDJSON event stream as the desktop chat (speaker/delta/tool/ui/done/error)."""
-    from api.routes.chat2 import ChatIn, stream
-    return await stream(ChatIn(**{k: v for k, v in body.items() if k in ("text", "slug", "history", "attachments", "tier")}))
+    from api.routes.chat2 import ChatIn, _stream
+    return await _stream(ChatIn(**{k: v for k, v in body.items() if k in ("text", "slug", "history", "attachments", "tier")}), "phone")
 
 
 @router.get("/approvals")
@@ -277,6 +277,33 @@ async def phone_data_boundaries(d: dict = Depends(device)):
     """What leaves this PC, per provider/service, for the phone's Settings > System screen. Names, hosts and counts only."""
     from core import data_boundaries
     return await data_boundaries.report()
+
+
+@router.get("/index")
+async def phone_index(d: dict = Depends(device)):
+    """Local mail/Drive/Calendar index: counts, freshness, settings. Never content."""
+    import asyncio
+    from knowledge import service
+    return await asyncio.to_thread(service.status)
+
+
+@router.put("/index")
+async def phone_index_settings(body: dict, d: dict = Depends(device)):
+    import asyncio
+    from knowledge import service
+    return await asyncio.to_thread(service.configure, enabled=body.get("enabled"), retention_days=body.get("retention_days"), backfill_days=body.get("backfill_days"))
+
+
+@router.post("/index/sync")
+async def phone_index_sync(d: dict = Depends(device)):
+    from knowledge import service
+    return await service.sync_job(force=service.enabled())
+
+
+@router.delete("/index")
+async def phone_index_wipe(d: dict = Depends(device)):
+    from knowledge import service
+    return await service.wipe()
 
 
 @router.get("/features")
