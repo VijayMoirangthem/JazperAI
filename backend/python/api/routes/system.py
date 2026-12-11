@@ -77,6 +77,13 @@ async def health():
     return {"ok": all(c["ok"] for c in checks.values()), "checks": checks}
 
 
+@router.get("/data-boundaries")
+async def data_boundaries():
+    """Where data leaves this PC, derived from the live configuration (names, hosts and counts only; never keys or content)."""
+    from core import data_boundaries
+    return await data_boundaries.report()
+
+
 @router.get("/secrets")
 async def secrets():
     out = []

@@ -272,6 +272,13 @@ def _feature_card(run: dict) -> dict:
             "branch": pub.get("branch"), "files": len(st["files"]), "added": st["added"], "removed": st["removed"]}
 
 
+@router.get("/data-boundaries")
+async def phone_data_boundaries(d: dict = Depends(device)):
+    """What leaves this PC, per provider/service, for the phone's Settings > System screen. Names, hosts and counts only."""
+    from core import data_boundaries
+    return await data_boundaries.report()
+
+
 @router.get("/features")
 async def phone_features(d: dict = Depends(device)):
     """Feature runs (autonomous coding on a safe branch): status, and how big the change is."""

@@ -212,6 +212,12 @@ export default function SettingsScreen() {
               <Text style={styles.rowDesc}>Database, Google login, AI and voice services, recent problems</Text>
             </View>
           </Pressable>
+          <Pressable onPress={() => router.push('/data-boundaries' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Where your data goes">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Where your data goes</Text>
+              <Text style={styles.rowDesc}>Which services receive your messages, voice and memory, and how to stop each</Text>
+            </View>
+          </Pressable>
         </Group>
 
         <Group title="About">

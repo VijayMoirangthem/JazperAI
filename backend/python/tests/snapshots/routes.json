@@ -1517,6 +1517,10 @@
  ],
  [
   "GET",
+  "/api/system/data-boundaries"
+ ],
+ [
+  "GET",
   "/api/system/eval/latest"
  ],
  [
@@ -2569,6 +2573,10 @@
  ],
  [
   "GET",
+  "/api/v1/system/data-boundaries"
+ ],
+ [
+  "GET",
   "/api/v1/system/eval/latest"
  ],
  [
@@ -2770,6 +2778,10 @@
  [
   "GET",
   "/remote/v1/connectors"
+ ],
+ [
+  "GET",
+  "/remote/v1/data-boundaries"
  ],
  [
   "GET",

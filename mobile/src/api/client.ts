@@ -16,6 +16,7 @@ import {
   CommsThreadMessagesResponse,
   NotificationsResponse,
   EventsResponse,
+  BoundaryReport,
   DiagnosticsResponse,
   PairedDevice,
   FeatureCard,
@@ -304,6 +305,11 @@ export class JasperClient {
   /** The PC's self-checks and newest log problems, for the System health screen. */
   async getDiagnostics(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<DiagnosticsResponse> {
     return this.request<DiagnosticsResponse>('/remote/v1/diagnostics', {}, true, deviceCredentials);
+  }
+
+  /** Where data leaves the PC (providers, voice, Google, push...), derived from the PC's live settings. */
+  async getDataBoundaries(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<BoundaryReport> {
+    return this.request<BoundaryReport>('/remote/v1/data-boundaries', {}, true, deviceCredentials);
   }
 
   /** Long-poll: resolves as soon as the PC has something new, or after `wait` seconds with no events. Omit `since` for a first cursor. */

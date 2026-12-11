@@ -206,6 +206,24 @@ export interface HealthProblem {
   count: number;
 }
 
+export interface BoundaryFlow {
+  id: string;
+  name: string;
+  destination: string;
+  data: string;
+  when: string;
+  status: 'active' | 'configured' | 'off';
+  risk: 'info' | 'notice' | 'warn';
+  how_to_disable: string;
+  detail: string;
+}
+
+export interface BoundaryReport {
+  schema: number;
+  summary: { flows: number; sending_now: number; warnings: number };
+  flows: BoundaryFlow[];
+}
+
 export interface DiagnosticsResponse {
   checks: HealthCheck[];
   problems: HealthProblem[];

@@ -8,3 +8,4 @@ Keep their licence header on any file taken.
 |---|---|---|---|
 | 2026-12-12 | src/openjarvis/agents/loop_guard.py | backend/python/agents/loop_guard.py | adapted (canonical-JSON hashing, per-request context var, fails open; Rust bridge, event bus and context compression dropped) |
 | 2026-12-12 | src/openjarvis/security/ssrf.py | backend/python/core/ssrf.py | adapted (address classification and embedded-IPv4 handling only; resolve-all, IP pinning, manual redirects and caps are ours) |
+| 2026-12-12 | security/data_boundary_audit.py | backend/python/core/data_boundaries.py | idea only (their scan is a config diagnostic; ours is a live flow report) |
