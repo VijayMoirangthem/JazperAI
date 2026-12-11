@@ -31,6 +31,7 @@ DEFAULT_TTL_S = 15 * 60
 VETO_WINDOW_S = 5.0
 _pending: dict[UUID, asyncio.Future] = {}
 _last_rid: contextvars.ContextVar[UUID | None] = contextvars.ContextVar("hitl_last_rid", default=None)
+_facts: dict[UUID, dict] = {}   # pending Tier-3 requests that could become a standing rule (see core/standing_rules.py)
 
 
 def last_request_id() -> UUID | None:
@@ -87,11 +88,49 @@ async def set_level(slug: str, level: str) -> None:
                       "ON CONFLICT (slug) DO UPDATE SET level=$2, updated_at=now()", slug, level)
 
 
+def facts_of(request_id: UUID) -> dict | None:
+    """What a pending Tier-3 request is about (kind + exact recipient), when a standing rule could cover it. For the phone's "allow this kind" offer."""
+    return _facts.get(request_id)
+
+
+async def _standing_rule(facts: dict, tainted: bool, summary: str, requester: str, rid: UUID, tier: int, action: str) -> bool:
+    """True when a standing rule covers this exact action (and the turn touched no untrusted content). Audited and announced; never raises."""
+    try:
+        from core import standing_rules
+        rule = await asyncio.to_thread(standing_rules.try_use, facts.get("rule_action", action), facts.get("recipient"), tainted)
+        if rule is None:
+            return False
+        await _save(rid, tier, action, summary + f" [auto-approved by standing rule #{rule.id}]", requester, 60, status="auto")
+        try:
+            from core import audit, push
+            await audit.write("create_origins", "standing-rule-use", {"rule": rule.id, "action": rule.action, "address": rule.address, "requester": requester, "uses_today": rule.uses_today})
+            await aio.execute("INSERT INTO notifications (title, body, type) VALUES ($1, $2, $3)", "Done without asking",
+                              f"{rule.description} - standing rule #{rule.id} ({rule.uses_today}/{rule.daily_cap} today)", "info")
+            asyncio.get_running_loop().create_task(push.send("Done without asking", f"{rule.description} (rule #{rule.id})", {"type": "standing_rule", "id": str(rule.id)}))
+        except Exception:  # noqa: BLE001 - the audit/notice failing must not turn an approved action into a failure, but it is logged
+            import logging
+            logging.getLogger("jasper.hitl").warning("standing rule use could not be announced", exc_info=True)
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 async def gate(action: str, summary: str, requester: str, ttl_s: float = DEFAULT_TTL_S,
-               veto_window_s: float | None = None, min_tier: int = 0) -> bool:
-    """Returns True if the action may proceed. min_tier raises the tier (untrusted-content requests need explicit approval)."""
+               veto_window_s: float | None = None, min_tier: int = 0, facts: dict | None = None) -> bool:
+    """Returns True if the action may proceed. min_tier raises the tier (untrusted-content requests need explicit approval).
+    facts={"rule_action": ..., "recipient": ...} lets an active standing rule cover a Tier-3 send/share (never on a tainted request)."""
     tier, rid = max(tier_of(action), min_tier), uuid4()
     _last_rid.set(rid)
+    if tier >= 3 and facts and facts.get("recipient"):
+        from core import standing_rules, untrusted
+        if action in standing_rules.NEVER:
+            facts = None
+    if tier >= 3 and facts and facts.get("recipient"):
+        tainted = untrusted.is_tainted() or bool(facts.get("tainted"))
+        if await _standing_rule(facts, tainted, summary, requester, rid, tier, action):
+            return True
+        if not tainted:
+            _facts[rid] = facts
     if tier == 1:
         await _save(rid, 1, action, summary, requester, ttl_s, status="auto")
         return True
@@ -117,6 +156,7 @@ async def gate(action: str, summary: str, requester: str, ttl_s: float = DEFAULT
             return False  # default-deny on timeout
     finally:
         _pending.pop(rid, None)
+        _facts.pop(rid, None)
 
 
 async def respond(request_id: UUID, approve: bool, by: str) -> bool:

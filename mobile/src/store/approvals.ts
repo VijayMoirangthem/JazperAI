@@ -15,7 +15,7 @@ interface ApprovalsState {
   error: string | null;
   responding: Record<string, boolean>;
   load: () => Promise<void>;
-  respond: (request: ApprovalRequest, approve: boolean) => Promise<void>;
+  respond: (request: ApprovalRequest, approve: boolean, allowRule?: boolean) => Promise<void>;
   clearError: () => void;
 }
 
@@ -76,7 +76,7 @@ export const useApprovals = create<ApprovalsState>()((set, get) => ({
     }
   },
 
-  respond: async (request: ApprovalRequest, approve: boolean) => {
+  respond: async (request: ApprovalRequest, approve: boolean, allowRule = false) => {
     const client = createClient();
     const { credentials } = useAuth.getState();
     if (!client || !credentials) return;
@@ -92,7 +92,7 @@ export const useApprovals = create<ApprovalsState>()((set, get) => ({
             deviceId: credentials.deviceId,
             deviceSecret: credentials.deviceSecret,
           }),
-      });
+      }, allowRule);
 
       if (outcome === 'no-biometrics') {
         set({ error: BIOMETRIC_SETUP_MESSAGE });

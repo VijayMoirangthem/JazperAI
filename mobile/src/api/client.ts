@@ -17,6 +17,10 @@ import {
   NotificationsResponse,
   EventsResponse,
   BoundaryReport,
+  DigestResponse,
+  DigestSettings,
+  IndexStatus,
+  StandingRule,
   DiagnosticsResponse,
   PairedDevice,
   FeatureCard,
@@ -305,6 +309,46 @@ export class JasperClient {
   /** The PC's self-checks and newest log problems, for the System health screen. */
   async getDiagnostics(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<DiagnosticsResponse> {
     return this.request<DiagnosticsResponse>('/remote/v1/diagnostics', {}, true, deviceCredentials);
+  }
+
+  async getStandingRules(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ rules: StandingRule[] }> {
+    return this.request<{ rules: StandingRule[] }>('/remote/v1/standing-rules', {}, true, deviceCredentials);
+  }
+
+  async revokeStandingRule(id: number, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ revoked: boolean }> {
+    return this.request<{ revoked: boolean }>(`/remote/v1/standing-rules/${id}`, { method: 'DELETE' }, true, deviceCredentials);
+  }
+
+  async getDigest(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<DigestResponse> {
+    return this.request<DigestResponse>('/remote/v1/digest', {}, true, deviceCredentials);
+  }
+
+  async sendDigestNow(kind: string, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ status: string; id?: number }> {
+    return this.request<{ status: string; id?: number }>('/remote/v1/digest/send-now', { method: 'POST', body: JSON.stringify({ kind }) }, true, deviceCredentials);
+  }
+
+  async markDigestRead(id: number, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ ok: boolean }> {
+    return this.request<{ ok: boolean }>(`/remote/v1/digest/${id}/read`, { method: 'POST' }, true, deviceCredentials);
+  }
+
+  async saveDigestSettings(s: Partial<DigestSettings>, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<DigestSettings> {
+    return this.request<DigestSettings>('/remote/v1/digest/settings', { method: 'PUT', body: JSON.stringify(s) }, true, deviceCredentials);
+  }
+
+  async getIndexStatus(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<IndexStatus> {
+    return this.request<IndexStatus>('/remote/v1/index', {}, true, deviceCredentials);
+  }
+
+  async setIndexEnabled(enabled: boolean, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<Record<string, string>> {
+    return this.request<Record<string, string>>('/remote/v1/index', { method: 'PUT', body: JSON.stringify({ enabled }) }, true, deviceCredentials);
+  }
+
+  async syncIndexNow(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('/remote/v1/index/sync', { method: 'POST' }, true, deviceCredentials);
+  }
+
+  async wipeIndex(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ wiped: boolean }> {
+    return this.request<{ wiped: boolean }>('/remote/v1/index', { method: 'DELETE' }, true, deviceCredentials);
   }
 
   /** Where data leaves the PC (providers, voice, Google, push...), derived from the PC's live settings. */

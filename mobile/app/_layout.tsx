@@ -173,6 +173,9 @@ export default function RootLayout() {
         <Stack.Screen name="search" options={{ animation: 'fade' }} />
         <Stack.Screen name="health" />
         <Stack.Screen name="data-boundaries" />
+        <Stack.Screen name="standing-rules" />
+        <Stack.Screen name="digest" />
+        <Stack.Screen name="knowledge-index" />
         <Stack.Screen name="devices" />
         <Stack.Screen name="features" />
         <Stack.Screen name="feature/[id]" />

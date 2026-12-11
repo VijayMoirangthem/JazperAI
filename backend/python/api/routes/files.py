@@ -139,7 +139,9 @@ async def manage_file(body: dict):
     if action == "share":
         email, role = body.get("email"), str(body.get("role") or "reader")
         if not isinstance(email, str): raise HTTPException(422, "email is required")
-        if not await gate("file.share", f"Share {src}:{file_id} with {email} as {role}", "jasper", min_tier=3): raise HTTPException(403, "sharing was not approved")
+        from core import standing_rules
+        _facts = {"rule_action": "file.share", "recipient": standing_rules.normalize(email)} if str(role).lower() == "reader" else None
+        if not await gate("file.share", f"Share {src}:{file_id} with {email} as {role}", "jasper", min_tier=3, facts=_facts): raise HTTPException(403, "sharing was not approved")
         return await _run(file_service.share, src, file_id, email, role)
     if action == "extract":
         destination = body.get("destination")

@@ -218,6 +218,24 @@ export default function SettingsScreen() {
               <Text style={styles.rowDesc}>Which services receive your messages, voice and memory, and how to stop each</Text>
             </View>
           </Pressable>
+          <Pressable onPress={() => router.push('/digest' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Daily briefing">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Daily briefing</Text>
+              <Text style={styles.rowDesc}>Your day in a minute: calendar, mail, approvals. Read it or have Jasper speak it</Text>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => router.push('/knowledge-index' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Mail and Drive index">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Mail & Drive index</Text>
+              <Text style={styles.rowDesc}>A private searchable copy on this PC, for instant answers about your mail and files</Text>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => router.push('/standing-rules' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Standing rules">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Standing rules</Text>
+              <Text style={styles.rowDesc}>Sends you allowed without asking each time; stop any of them here</Text>
+            </View>
+          </Pressable>
         </Group>
 
         <Group title="About">

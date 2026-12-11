@@ -37,6 +37,31 @@ function makeDeps(options: { biometrics?: boolean; authenticated?: boolean; secr
   return { deps, order, sent };
 }
 
+describe('respondToApproval with a standing-rule offer', () => {
+  const offer = { action: 'email.send_external', address: 'kunal@example.com', days: 30, daily_cap: 5 };
+
+  it('asks the server to create the rule only when ticked, offered and biometric-confirmed', async () => {
+    const a = makeDeps();
+    await respondToApproval({ ...makeRequest(3), rule_offer: offer }, true, a.deps, true);
+    expect(a.sent).toEqual([{ approve: true, confirm: 'device-secret', allow_rule: true }]);
+    const b = makeDeps();
+    await respondToApproval({ ...makeRequest(3), rule_offer: offer }, true, b.deps, false);
+    expect(b.sent).toEqual([{ approve: true, confirm: 'device-secret' }]);
+    const c = makeDeps();
+    await respondToApproval(makeRequest(3), true, c.deps, true);   // nothing offered: the flag is ignored
+    expect(c.sent).toEqual([{ approve: true, confirm: 'device-secret' }]);
+  });
+
+  it('never sends allow_rule when denying or when biometrics are cancelled', async () => {
+    const a = makeDeps();
+    await respondToApproval({ ...makeRequest(3), rule_offer: offer }, false, a.deps, true);
+    expect(a.sent).toEqual([{ approve: false }]);
+    const b = makeDeps({ authenticated: false });
+    expect(await respondToApproval({ ...makeRequest(3), rule_offer: offer }, true, b.deps, true)).toBe('cancelled');
+    expect(b.sent).toEqual([]);
+  });
+});
+
 describe('respondToApproval', () => {
   it('asks for biometrics before sending the tier-3 approval with the device secret', async () => {
     const { deps, order, sent } = makeDeps();

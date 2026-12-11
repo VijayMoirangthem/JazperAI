@@ -50,6 +50,30 @@ describe('ApprovalCard', () => {
     expect(getByText(/external content/)).toBeTruthy();
   });
 
+  it('offers a standing rule on a Tier 3 request and passes the choice to onApprove', async () => {
+    const onApprove = jest.fn();
+    const offer = { action: 'email.send_external', address: 'kunal@example.com', days: 30, daily_cap: 5 };
+    const { getByText, getByLabelText } = await render(
+      <ApprovalCard request={makeRequest({ tier: 3, rule_offer: offer })} onApprove={onApprove} onDeny={jest.fn()} />
+    );
+    expect(getByText(/Email kunal@example.com without asking, for 30 days/)).toBeTruthy();
+    await fireEvent.press(getByLabelText('Approve Send the draft email'));
+    expect(onApprove).toHaveBeenLastCalledWith(false);
+    await fireEvent(getByLabelText('Allow this kind without asking'), 'valueChange', true);
+    await fireEvent.press(getByLabelText('Approve Send the draft email'));
+    expect(onApprove).toHaveBeenLastCalledWith(true);
+  });
+
+  const offerFixture = { action: 'email.send_external', address: 'kunal@example.com', days: 30, daily_cap: 5 };
+  it.each([
+    ['Tier 2', { tier: 2, rule_offer: offerFixture }],
+    ['untrusted content was read', { tier: 3, rule_offer: offerFixture, summary: '<UNTRUSTED CONTENT> x' }],
+    ['no offer', { tier: 3 }],
+  ])('offers no standing rule: %s', async (_name, over) => {
+    const { queryByLabelText } = await render(<ApprovalCard request={makeRequest(over as Partial<ApprovalRequest>)} onApprove={jest.fn()} onDeny={jest.fn()} />);
+    expect(queryByLabelText('Allow this kind without asking')).toBeNull();
+  });
+
   it('calls onApprove', async () => {
     const onApprove = jest.fn();
     const { getByLabelText } = await render(

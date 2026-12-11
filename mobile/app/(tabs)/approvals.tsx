@@ -63,7 +63,7 @@ export default function ApprovalsScreen() {
             <ApprovalCard
               request={item}
               responding={responding[item.request_id] === true}
-              onApprove={() => void respond(item, true)}
+              onApprove={(allowRule) => void respond(item, true, allowRule)}
               onDeny={() => void respond(item, false)}
             />
           )}

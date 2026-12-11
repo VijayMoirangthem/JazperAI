@@ -8,6 +8,7 @@ Auth: pairing creates a device with a random secret (stored hashed). The app exc
 Tier-3 approvals from a phone additionally require the device secret in `confirm` (the app releases it only after a biometric prompt).
 Every pairing, revocation and approval is written to the hash-chained audit log. Per-device rate limit: 240 requests/minute.
 """
+import asyncio
 import hashlib
 import hmac
 import secrets
@@ -18,7 +19,7 @@ import jwt
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from core import audit, hitl, vault
+from core import audit, hitl, standing_rules, vault
 from memory.db import aio
 from memory.redis import layer
 
@@ -188,12 +189,20 @@ async def chat_stream(body: dict, d: dict = Depends(device)):
 @router.get("/approvals")
 async def approvals(d: dict = Depends(device)):
     rows = await aio.fetch("SELECT request_id::text AS request_id, tier, action, summary, requester, created_at FROM shared.hitl_requests WHERE status='pending' ORDER BY created_at DESC LIMIT 50")
-    return {"requests": [dict(r) for r in rows]}
+    out = []
+    for r in rows:
+        item = dict(r)
+        f = hitl.facts_of(UUID(item["request_id"])) if item["tier"] >= 3 else None
+        if f and f.get("recipient"):  # a send/share to ONE exact address: the app may offer "allow this kind for 30 days"
+            item["rule_offer"] = {"action": f.get("rule_action"), "address": f["recipient"], "days": standing_rules.DEFAULT_DAYS, "daily_cap": standing_rules.DEFAULT_CAP}
+        out.append(item)
+    return {"requests": out}
 
 
 class RespondIn(BaseModel):
     approve: bool
     confirm: str | None = None  # device secret, released by the app after a biometric prompt (required for Tier 3)
+    allow_rule: bool = False    # only with approve + biometric on an eligible request: create a standing rule for that exact address
 
 
 @router.post("/approvals/{request_id}/respond")
@@ -205,9 +214,126 @@ async def respond(request_id: UUID, body: RespondIn, d: dict = Depends(device)):
         h = await aio.fetch("SELECT secret_hash FROM shared.devices WHERE id=$1::uuid", d["id"])
         if not body.confirm or not hmac.compare_digest(h[0]["secret_hash"], _hash(body.confirm)):
             raise HTTPException(403, "Tier 3 needs the biometric confirmation from this device")
+    facts = hitl.facts_of(request_id)   # read before responding: the gate forgets them once resolved
     ok = await hitl.respond(request_id, body.approve, "founder")
     await audit.write("create_origins", "remote-approval", {"device": d["id"], "request": str(request_id), "approve": body.approve, "tier": rows[0]["tier"]})
-    return {"resolved": ok}
+    rule = None
+    if ok and body.approve and body.allow_rule and rows[0]["tier"] >= 3 and facts and facts.get("recipient"):  # tier-3 approval above already required the biometric confirm
+        try:
+            r = await asyncio.to_thread(standing_rules.create, facts.get("rule_action", ""), facts["recipient"], created_by=f"device:{d['id']}")
+            await audit.write("create_origins", "standing-rule-created", {"device": d["id"], "rule": r.id, "action": r.action, "address": r.address, "expires_at": r.expires_at})
+            rule = r.public()
+        except (PermissionError, ValueError):
+            rule = None
+    return {"resolved": ok, "rule": rule}
+
+
+@router.get("/standing-rules")
+async def phone_standing_rules(d: dict = Depends(device)):
+    """Active standing rules (exact address, expiry, uses). Rules can only be created from an approval card; they can always be revoked."""
+    rules = await asyncio.to_thread(standing_rules.list_rules)
+    return {"rules": [r.public() for r in rules]}
+
+
+@router.delete("/standing-rules/{rule_id}")
+async def phone_revoke_rule(rule_id: int, d: dict = Depends(device)):
+    ok = await asyncio.to_thread(standing_rules.revoke, rule_id)   # reducing permission never needs a biometric
+    if ok:
+        await audit.write("create_origins", "standing-rule-revoked", {"device": d["id"], "rule": rule_id})
+    return {"revoked": ok}
+
+
+@router.delete("/standing-rules")
+async def phone_revoke_all_rules(d: dict = Depends(device)):
+    n = await asyncio.to_thread(standing_rules.revoke_all)
+    await audit.write("create_origins", "standing-rule-revoked", {"device": d["id"], "all": True, "count": n})
+    return {"revoked": n}
+
+
+def _utc_offset_min() -> int:
+    from datetime import datetime
+    off = datetime.now().astimezone().utcoffset()
+    return int(off.total_seconds() // 60) if off else 0
+
+
+def _to_local(hour: int, minute: int) -> str:
+    t = (hour * 60 + minute + _utc_offset_min()) % 1440
+    return f"{t // 60:02d}:{t % 60:02d}"
+
+
+def _to_utc(hhmm: str) -> tuple[int, int]:
+    h, m = hhmm.split(":")
+    if not (0 <= int(h) < 24 and 0 <= int(m) < 60):
+        raise ValueError("time out of range")
+    t = (int(h) * 60 + int(m) - _utc_offset_min()) % 1440
+    return t // 60, t % 60
+
+
+def _digest_settings() -> dict:
+    from core.services import briefing_service, digest_store
+    c = briefing_service.get_briefing_config()
+    return {"language": digest_store.get_language(), "morning_enabled": bool(c["morning_enabled"]), "morning_time": _to_local(c["morning_hour"], c["morning_minute"]),
+            "evening_enabled": bool(c["evening_enabled"]), "evening_time": _to_local(c["evening_hour"], c["evening_minute"])}
+
+
+class DigestSettingsIn(BaseModel):
+    language: str | None = None
+    morning_enabled: bool | None = None
+    morning_time: str | None = Field(None, pattern=r"^\d{1,2}:\d{2}$")
+    evening_enabled: bool | None = None
+    evening_time: str | None = Field(None, pattern=r"^\d{1,2}:\d{2}$")
+
+
+class DigestSendIn(BaseModel):
+    kind: str = "morning"
+
+
+@router.get("/digest")
+async def phone_digest(d: dict = Depends(device)):
+    """The latest briefing text, the last few, and the schedule (times in this PC's local time)."""
+    from core.services import digest_store
+    latest, hist, settings_ = await asyncio.gather(asyncio.to_thread(digest_store.latest), asyncio.to_thread(digest_store.history, 10), asyncio.to_thread(_digest_settings))
+    return {"latest": latest, "history": hist, "settings": settings_}
+
+
+@router.post("/digest/send-now")
+async def phone_digest_now(body: DigestSendIn, d: dict = Depends(device)):
+    """Prepare a briefing now (same pipeline as the scheduled one)."""
+    from core.services.briefing_service import generate_and_send_briefing
+    kind = body.kind if body.kind in ("morning", "evening") else "morning"
+    res = await generate_and_send_briefing(kind)
+    return {"status": res["status"], "id": res.get("digest_id")}
+
+
+@router.post("/digest/{digest_id}/read")
+async def phone_digest_read(digest_id: int, d: dict = Depends(device)):
+    from core.services import digest_store
+    return {"ok": await asyncio.to_thread(digest_store.mark_read, digest_id)}
+
+
+@router.put("/digest/settings")
+async def phone_digest_settings(body: DigestSettingsIn, d: dict = Depends(device)):
+    from core.services import briefing_service, digest_store
+    from core.scheduler import scheduler as sched
+    if body.language is not None:
+        try:
+            await asyncio.to_thread(digest_store.set_language, body.language)
+        except ValueError:
+            raise HTTPException(400, "language must be english, hinglish or hindi")
+    upd: dict = {}
+    for k in ("morning", "evening"):
+        if getattr(body, f"{k}_enabled") is not None:
+            upd[f"{k}_enabled"] = getattr(body, f"{k}_enabled")
+        t = getattr(body, f"{k}_time")
+        if t is not None:
+            try:
+                upd[f"{k}_hour"], upd[f"{k}_minute"] = _to_utc(t)
+            except ValueError:
+                raise HTTPException(400, "time must be HH:MM")
+    if upd:
+        await asyncio.to_thread(briefing_service.save_briefing_config, upd)
+        await asyncio.to_thread(sched.sync_briefings)
+    return await asyncio.to_thread(_digest_settings)
 
 
 @router.get("/notifications")

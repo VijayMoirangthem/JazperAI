@@ -620,6 +620,14 @@
   "/remote/v1/index"
  ],
  [
+  "DELETE",
+  "/remote/v1/standing-rules"
+ ],
+ [
+  "DELETE",
+  "/remote/v1/standing-rules/{rule_id}"
+ ],
+ [
   "GET",
   "/api/activity"
  ],
@@ -2829,6 +2837,10 @@
  ],
  [
   "GET",
+  "/remote/v1/digest"
+ ],
+ [
+  "GET",
   "/remote/v1/events"
  ],
  [
@@ -2850,6 +2862,10 @@
  [
   "GET",
   "/remote/v1/notifications"
+ ],
+ [
+  "GET",
+  "/remote/v1/standing-rules"
  ],
  [
   "GET",
@@ -5009,6 +5025,14 @@
  ],
  [
   "POST",
+  "/remote/v1/digest/send-now"
+ ],
+ [
+  "POST",
+  "/remote/v1/digest/{digest_id}/read"
+ ],
+ [
+  "POST",
   "/remote/v1/features/{rid}/merge"
  ],
  [
@@ -5286,6 +5310,10 @@
  [
   "PUT",
   "/remote/v1/bots/{slug}/look"
+ ],
+ [
+  "PUT",
+  "/remote/v1/digest/settings"
  ],
  [
   "PUT",

@@ -10,6 +10,8 @@ const allOn = { approvals: true, mail: true, feature: true, alert: true };
 describe('notification routing', () => {
   it('routes approvals to the Approvals tab', () => {
     expect(routeForNotification({ type: 'approval', id: 'req-1' })).toBe('/approvals');
+    expect(routeForNotification({ type: 'digest', id: '3' })).toBe('/digest');
+    expect(routeForNotification({ type: 'standing_rule', id: '3' })).toBe('/standing-rules');
   });
 
   it('routes mail, feature and alert pushes with a slug to that chat', () => {

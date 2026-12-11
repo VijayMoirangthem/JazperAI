@@ -1,8 +1,8 @@
 """
 Phase 10A — Morning/Evening Briefing Service
 
-Collects real-time data (calendar, email, jobs), formats it via LLM in
-Jazper's voice, and delivers via Telegram. Runs on schedule from scheduler.py
+Collects real-time data (calendar, email, jobs, pending approvals), formats it via LLM in
+Jazper's voice, and delivers it to the phone (stored digest + notification + push); Telegram only if it is configured. Runs on schedule from scheduler.py
 and can be triggered manually via the briefings API.
 """
 from __future__ import annotations
@@ -202,7 +202,18 @@ async def _collect_data(briefing_type: str, config: dict) -> dict:
         except Exception as e:
             data[key] = {"error": str(e)}
 
+    data["approvals"] = await _collect_approvals()
     return data
+
+
+async def _collect_approvals() -> dict:
+    """How many requests are waiting for the founder (the phone shows them on the Approvals tab). Never raises."""
+    try:
+        from memory.db import aio
+        rows = await aio.fetch("SELECT count(*) AS n FROM shared.hitl_requests WHERE status='pending'")
+        return {"pending": int(rows[0]["n"]) if rows else 0}
+    except Exception as e:  # noqa: BLE001 - optional section
+        return {"pending": None, "error": str(e)}
 
 
 # ── Formatting ─────────────────────────────────────────────────────────────────
@@ -250,13 +261,20 @@ async def _format_briefing(briefing_type: str, data: dict) -> str:
 
     raw_data = "\n\n".join(parts) if parts else "No data available."
 
+    appr = data.get("approvals", {})
+    if appr.get("pending"):
+        parts.append(f"APPROVALS: {appr['pending']} waiting for VJ's decision")
+        raw_data = "\n\n".join(parts)
+
+    from core.language import DIRECTIVES
+    from core.services import digest_store
+    language = digest_store.get_language()
     system = (
-        "You are Jazper, VJ's AI Chief of Staff. Write a concise briefing message for Telegram. "
-        "Use Telegram markdown: *bold*, _italic_. "
-        "Start with the icon, label, and date on one line. "
-        "Use section headers with emoji. Be specific about actual data — numbers, names, times. "
-        "End with a 1-sentence observation or motivating note based on the day ahead. "
-        "No fluff, no sycophancy. Max 350 characters per section. Total max 600 characters."
+        "You are Jazper, VJ's AI Chief of Staff. Write a short briefing that VJ will read on his phone and may have read aloud. "
+        "Plain sentences only: no markdown, no asterisks, no emoji, no bullet symbols, no headings. "
+        "Start with a greeting and the day. Be specific about actual data: numbers, names, times. "
+        "Mention approvals waiting only if there are any. End with one short sentence about the day ahead. "
+        "No fluff, no sycophancy. Total max 600 characters. " + DIRECTIVES.get(language, "")
     )
 
     user_prompt = (
@@ -276,32 +294,36 @@ async def _format_briefing(briefing_type: str, data: dict) -> str:
             max_tokens=600,
             enable_thinking=False,
         )
-        return result.content.strip()
+        text = result.content.strip()
+        return text or _fallback_format(briefing_type, day_str, data, language)
     except Exception as e:
         log.warning("Briefing LLM format failed, using fallback", error=str(e))
-        return _fallback_format(briefing_type, day_str, data)
+        return _fallback_format(briefing_type, day_str, data, language)
 
 
-def _fallback_format(briefing_type: str, day_str: str, data: dict) -> str:
-    """Deterministic fallback when LLM is unavailable."""
-    icon  = "☀️" if briefing_type == "morning" else "🌙"
-    label = "Good morning" if briefing_type == "morning" else "Good evening"
-    lines = [f"{icon} *{label}, VJ — {day_str}*\n"]
+_FALLBACK = {
+    "english": {"morning": "Good morning, VJ.", "evening": "Good evening, VJ.", "cal": "{n} event(s) on your calendar.", "mail": "{n} unread emails.",
+                "jobs": "{n} job applications are active.", "appr": "{n} approval(s) are waiting for you."},
+    "hinglish": {"morning": "Good morning, VJ.", "evening": "Good evening, VJ.", "cal": "Calendar mein {n} event hain.", "mail": "{n} unread email hain.",
+                 "jobs": "{n} job application active hain.", "appr": "{n} approval aapka intezaar kar rahe hain."},
+    "hindi": {"morning": "सुप्रभात, VJ।", "evening": "शुभ संध्या, VJ।", "cal": "कैलेंडर में {n} कार्यक्रम हैं।", "mail": "{n} अपठित ईमेल हैं।",
+              "jobs": "{n} नौकरी के आवेदन सक्रिय हैं।", "appr": "{n} अनुमोदन आपका इंतज़ार कर रहे हैं।"},
+}
 
-    cal = data.get("calendar", {})
-    if cal.get("count", 0) > 0:
-        lines.append(f"📅 *{cal['count']} event(s) today*")
 
-    email = data.get("email", {})
-    if email.get("unread"):
-        lines.append(f"📬 *{email['unread']} unread emails*")
-
-    jobs = data.get("jobs", {})
-    if jobs.get("total"):
-        lines.append(f"💼 *{jobs['total']} active applications*")
-
-    lines.append("\n_Jazper_")
-    return "\n".join(lines)
+def _fallback_format(briefing_type: str, day_str: str, data: dict, language: str = "english") -> str:
+    """Deterministic fallback when the model is unavailable: plain, speakable, in the chosen language."""
+    t = _FALLBACK.get(language, _FALLBACK["english"])
+    lines = [f"{t[briefing_type if briefing_type in ('morning', 'evening') else 'morning']} {day_str}."]
+    if data.get("calendar", {}).get("count", 0) > 0:
+        lines.append(t["cal"].format(n=data["calendar"]["count"]))
+    if data.get("email", {}).get("unread"):
+        lines.append(t["mail"].format(n=data["email"]["unread"]))
+    if data.get("jobs", {}).get("total"):
+        lines.append(t["jobs"].format(n=data["jobs"]["total"]))
+    if data.get("approvals", {}).get("pending"):
+        lines.append(t["appr"].format(n=data["approvals"]["pending"]))
+    return " ".join(lines)
 
 
 # ── Record keeping ─────────────────────────────────────────────────────────────
@@ -324,31 +346,58 @@ def _record_sent(briefing_type: str, message: str, delivery_ok: bool = True) -> 
         log.warning("Failed to record briefing", error=str(e))
 
 
+# ── Delivery ───────────────────────────────────────────────────────────────────
+
+_last_id: dict = {}
+
+
+async def _deliver(briefing_type: str, message: str) -> tuple[bool, str | None]:
+    """Phone first: stored digest, a notification row and a push. Telegram only when someone configured it. Never raises."""
+    ok, error = False, None
+    try:
+        from core import push
+        from core.services import digest_store
+        from memory.db import aio
+        language = digest_store.get_language()
+        did = await asyncio.to_thread(digest_store.add, briefing_type, message, language)
+        _last_id[briefing_type] = did
+        ok = True
+        title = "Your morning briefing" if briefing_type == "morning" else "Your evening wrap-up"
+        try:
+            await aio.execute("INSERT INTO notifications (title, body, type) VALUES ($1, $2, $3)", title, message[:240], "info")
+        except Exception as e:  # noqa: BLE001 - the in-app list is optional; the stored digest is what matters
+            log.warning("digest notification row failed", error=str(e))
+        asyncio.get_running_loop().create_task(push.send(title, message[:140], {"type": "digest", "id": str(did)}))
+    except Exception as e:  # noqa: BLE001
+        error = str(e)
+        log.warning("Phone delivery failed for briefing", error=str(e))
+    try:
+        from core.services.telegram_service import _get_config, send_message
+        _tok, _chat, enabled = await asyncio.to_thread(_get_config)
+        if enabled and _tok:
+            await send_message(message)
+    except Exception as e:  # noqa: BLE001 - Telegram is optional and off by default
+        log.info("Telegram not used for briefing", error=str(e))
+    return ok, error
+
+
 # ── Main entry point ───────────────────────────────────────────────────────────
 
 async def generate_and_send_briefing(briefing_type: str = "morning") -> dict:
-    """Full pipeline: collect → format → send → log."""
+    """Full pipeline: collect → format → deliver to the phone → log."""
     config = get_briefing_config()
 
     # Collect data even if telegram isn't set up (so send-now shows a preview)
     data    = await _collect_data(briefing_type, config)
     message = await _format_briefing(briefing_type, data)
 
-    # Attempt Telegram delivery
-    delivery_ok = False
-    delivery_error: str | None = None
-    try:
-        from core.services.telegram_service import send_message
-        result = await send_message(message)
-        delivery_ok = "ok" in str(result).lower() or result.get("ok", False)
-    except Exception as e:
-        delivery_error = str(e)
-        log.warning("Telegram delivery failed for briefing", error=str(e))
+    delivery_ok, delivery_error = await _deliver(briefing_type, message)
 
     _record_sent(briefing_type, message, delivery_ok)
 
     return {
         "status":        "sent" if delivery_ok else "delivery_failed",
+        "digest_id":     _last_id.get(briefing_type),
         "message":       message,
         "chars":         len(message),
         "delivery_ok":   delivery_ok,

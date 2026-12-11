@@ -13,7 +13,8 @@ export interface RespondDeps {
 export async function respondToApproval(
   request: ApprovalRequest,
   approve: boolean,
-  deps: RespondDeps
+  deps: RespondDeps,
+  allowRule = false
 ): Promise<RespondOutcome> {
   if (!approve) {
     await deps.send({ approve: false });
@@ -32,7 +33,7 @@ export async function respondToApproval(
     if (!confirm) {
       throw new Error('The device secret is missing. Pair this phone again.');
     }
-    await deps.send({ approve: true, confirm });
+    await deps.send(allowRule && request.rule_offer ? { approve: true, confirm, allow_rule: true } : { approve: true, confirm });
     return 'approved';
   }
 

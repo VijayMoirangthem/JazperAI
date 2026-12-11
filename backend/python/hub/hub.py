@@ -139,7 +139,11 @@ class Hub:
             raise ToolError("rate limit exceeded for connector " + tool["connector"])
         tier = hitl.tier_of(tool["action"])
         # a tainted request (untrusted content in context) may not write silently: writes become Tier 3, reads stay as they are
-        allowed = await hitl.gate(tool["action"], f"{name} {json.dumps(arguments)[:300]}{note}", agent, ttl_s=gate_ttl_s, min_tier=3 if taint and tier > 1 else 0)
+        from core import standing_rules
+        facts = standing_rules.facts_for_tool(name, arguments)  # single-recipient send/share only; None for everything else
+        if facts and taint:
+            facts["tainted"] = True
+        allowed = await hitl.gate(tool["action"], f"{name} {json.dumps(arguments)[:300]}{note}", agent, ttl_s=gate_ttl_s, min_tier=3 if taint and tier > 1 else 0, facts=facts)
         digest = hashlib.sha256(json.dumps(arguments, sort_keys=True).encode()).hexdigest()
         meta = {"tool": name, "args_sha256": digest, "agent": agent, "tier": tier}
         if not allowed:

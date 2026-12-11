@@ -42,6 +42,8 @@ export function actionForResponse(actionIdentifier: string, data: unknown): Noti
 export function routeForNotification(data: unknown): string {
   const type = notificationType(data);
   if (type === 'approval') return '/approvals';
+  if (type === 'digest') return '/digest';
+  if (type === 'standing_rule') return '/standing-rules';
 
   const slug = asRecord(data)?.slug;
   if (

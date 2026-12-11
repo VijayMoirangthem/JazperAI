@@ -1,14 +1,15 @@
 import { View, StyleSheet } from 'react-native';
-import React from 'react';
+import React, { useState } from 'react';
 import { ApprovalRequest } from '@/api/types';
-import { Button, Chip, Text } from '@/components/ui';
+import { Button, Chip, Switch, Text } from '@/components/ui';
+import { offerText } from '@/utils/rules';
 import { hasUntrustedMarker } from '@/utils/approvals';
 import { theme } from '@/theme/tokens';
 
 export interface ApprovalCardProps {
   request: ApprovalRequest;
   responding?: boolean;
-  onApprove: () => void;
+  onApprove: (allowRule: boolean) => void;
   onDeny: () => void;
 }
 
@@ -20,6 +21,8 @@ function formatTime(value: string): string {
 
 export function ApprovalCard({ request, responding = false, onApprove, onDeny }: ApprovalCardProps) {
   const untrusted = hasUntrustedMarker(request.summary);
+  const [allowRule, setAllowRule] = useState(false);
+  const offer = request.tier >= 3 && !hasUntrustedMarker(request.summary) ? request.rule_offer : undefined;
   const tierDanger = request.tier >= 3;
 
   return (
@@ -47,6 +50,13 @@ export function ApprovalCard({ request, responding = false, onApprove, onDeny }:
 
       <Text style={styles.summary}>{request.summary}</Text>
 
+      {offer ? (
+        <View style={styles.offer}>
+          <Text style={styles.offerText}>{offerText(offer)}</Text>
+          <Switch value={allowRule} onValueChange={setAllowRule} disabled={responding} accessibilityLabel="Allow this kind without asking" />
+        </View>
+      ) : null}
+
       <View style={styles.actions}>
         <Button
           title="Deny"
@@ -59,7 +69,7 @@ export function ApprovalCard({ request, responding = false, onApprove, onDeny }:
         <Button
           title="Approve"
           variant="primary"
-          onPress={onApprove}
+          onPress={() => onApprove(offer ? allowRule : false)}
           loading={responding}
           style={styles.actionButton}
           accessibilityLabel={`Approve ${request.action}`}
@@ -125,6 +135,17 @@ const styles = StyleSheet.create({
   summary: {
     color: theme.colors.text,
     fontSize: theme.fontSizes.base,
+  },
+  offer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+  },
+  offerText: {
+    flex: 1,
+    color: theme.colors.muted,
+    fontSize: theme.fontSizes.sm,
   },
   actions: {
     flexDirection: 'row',

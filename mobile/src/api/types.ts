@@ -97,6 +97,13 @@ export interface ApprovalsResponse {
   requests: ApprovalRequest[];
 }
 
+export interface RuleOffer {
+  action: string;
+  address: string;
+  days: number;
+  daily_cap: number;
+}
+
 export interface ApprovalRequest {
   request_id: string;
   tier: number;
@@ -104,15 +111,73 @@ export interface ApprovalRequest {
   summary: string;
   requester: string;
   created_at: string;
+  /** Present when this is a send/share to one exact address that a standing rule could cover. */
+  rule_offer?: RuleOffer;
 }
 
 export interface RespondRequest {
   approve: boolean;
   confirm?: string;
+  allow_rule?: boolean;
+}
+
+export interface StandingRule {
+  id: number;
+  action: string;
+  address: string;
+  description: string;
+  expires_at: number;
+  daily_cap: number;
+  uses_total: number;
+  uses_today: number;
+  last_used: number | null;
+  active: boolean;
+}
+
+export interface DigestItem {
+  id: number;
+  kind: 'morning' | 'evening' | string;
+  created_at: string;
+  language: 'english' | 'hinglish' | 'hindi' | string;
+  text: string;
+  read_at: string | null;
+}
+
+export interface DigestSettings {
+  language: 'english' | 'hinglish' | 'hindi';
+  morning_enabled: boolean;
+  morning_time: string;
+  evening_enabled: boolean;
+  evening_time: string;
+}
+
+export interface DigestResponse {
+  latest: DigestItem | null;
+  history: { id: number; kind: string; created_at: string; read_at: string | null; preview: string }[];
+  settings: DigestSettings;
+}
+
+export interface IndexSource {
+  last_run_s_ago: number | null;
+  error: string | null;
+  documents: number;
+  backfill_done?: boolean;
+}
+
+export interface IndexStatus {
+  enabled: boolean;
+  sources: Record<string, IndexSource>;
+  total_documents: number;
+  chunks: number;
+  size_mb: number;
+  retention_days: number;
+  backfill_days: number;
+  encryption: string;
 }
 
 export interface RespondResponse {
   resolved: boolean;
+  rule?: StandingRule | null;
 }
 
 export interface CommsThreadsResponse {
