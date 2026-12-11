@@ -13,3 +13,4 @@ Keep their licence header on any file taken.
 | 2026-12-12 | traces/ (TraceStore, TraceCollector, TraceAnalyzer) | backend/python/core/traces.py | idea only (their per-step traces; ours is one row per turn, no text) |
 | 2026-12-12 | connectors/pipeline.py, tools/storage/sqlite_memory.py, hybrid search | backend/python/knowledge/ | idea only (SQLite FTS5 + BM25 + filters + RRF-ready; implementation is ours) |
 | 2026-12-12 | tools/approval_store.py | backend/python/core/standing_rules.py | idea only (remembered decisions; ours are narrow, expiring, tainted-turn-proof standing rules) |
+| 2026-12-12 | agents/morning_digest (digest + audio delivery) | backend/python/core/services/briefing_service.py, digest_store.py | idea only (our existing briefing now delivers to the phone and is spoken by the phone engine) |
