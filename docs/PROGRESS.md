@@ -34,22 +34,8 @@ Branch: `claude/resource-aware-agents`. Nothing here is merged or deployed.
 | 3.4 | Dev-loop on the phone. The loop itself was already covered (repair, 3 attempts, rollback, escalation, Tier-3 merge gate, sandbox: test_devloop*, test_feature_flow). Added: /remote/v1/features (list, detail with redacted diff, request merge = Tier-3 approval only, discard), approval card now lists files changed (+/-), phone screens Feature runs + diff view (EN diff colouring) | built | 0de1255 | test_features_phone (8), diff.test (4) | **run one real task on a throwaway repo** end to end and approve the merge from the phone |
 | 3.5 | Web search keys + remaining connectors | blocked | | | needs YOUR accounts/keys: Tavily or Brave (search), then any of Slack/Notion/Stripe/HubSpot/Airtable/Todoist/Resend/Figma/Supabase/Sentry/Firecrawl/Apify. 2 of 16 already verified (context7, sequential-thinking). Add keys in Settings > Connectors, then ask Jasper to test each |
 
-## Phase 4: from OpenJarvis (PROPOSED, awaiting founder approval; nothing started)
-Full reasoning, measurements and limits: docs/OPENJARVIS_ANALYSIS.md.
-| # | Item | Status | Commit | Tests | Live check still needed |
-|---|---|---|---|---|---|
-| A1 | Loop guard in the tool loop (identical calls, ping-pong, warn-then-block) | todo | | | |
-| A2 | Checklist LLM judge for the quality test set | todo | | | |
-| A3 | Data-boundary report: what leaves this PC, per provider | todo | | | |
-| A4 | SSRF guard for URL-fetching tools | todo | | | |
-| B1 | Local knowledge index of Gmail/Drive/Calendar (Postgres FTS now, pgvector with cloud embeddings later) | todo | | | |
-| B2 | Remembered approvals (Tier 2 only, per pattern, expiring, revocable, audited) | todo | | | |
-| B3 | Trace store + analyser | todo | | | |
-| C1 | SKILL.md compatibility + Hermes skills importer | todo | | | |
-| C2 | Skill trust tiers + capability list (before any community import) | todo | | | |
-| C3 | Morning digest (spoken daily briefing to the phone) | todo | | | |
-| C4 | Speech back-end registry with fallback | todo | | | needs a key; paid voice needs approval |
-| C5 | Declarative operators for scheduled bots | todo | | | low priority |
+## Phase 4: from OpenJarvis
+Plan, designs, decisions and the live tracker are in **docs/openjarvis-adoption/** (start with its README; status lives in its TRACKER.md).
 
 ## Cloud-only (decided 2026-11-15)
 No AI model runs on this PC. Done: memory/code-index embeddings -> cloud API; local Whisper fallback removed (cloud Whisper + one retry, else 503); LM Studio fallback off; presidio/spaCy removed (regex PII); local-model libraries removed from requirements; guard test tests/test_cloud_only.py. Details and what you must choose: docs/MEMORY_MODEL.md.

@@ -1,0 +1,21 @@
+# Tracker: OpenJarvis adoption
+
+Status: `todo` -> `doing` -> `built` (code + unit tests) -> `verified` (checked live). Updated with every commit; the commit hash is the proof.
+Branch `claude/resource-aware-agents`. Nothing is merged or deployed.
+
+| # | Item | Design | Status | Commit | Tests | Live check still needed |
+|---|---|---|---|---|---|---|
+| A1 | Loop guard in the tool loop | [A1](A1-loop-guard.md) | todo | | | real tool loop on a stuck prompt |
+| A4 | SSRF guard for URL-fetching code | [A4](A4-ssrf-guard.md) | todo | | | |
+| A3 | Data-boundary report ("what leaves this PC") | [A3](A3-data-boundary-report.md) | todo | | | view on phone/desktop |
+| A2 | Checklist judge for the quality test set | [A2](A2-checklist-judge.md) | todo | | | first judged run |
+| B3 | Traces + analyser | [B3](B3-traces.md) | todo | | | real chat writes traces |
+| B1 | Local knowledge index (Gmail, Drive, Calendar) | [B1](B1-knowledge-index.md) | todo | | | real backfill, counts vs Gmail, memory use |
+| B2 | Standing rules (scoped Tier-3 permissions) | [B2](B2-standing-rules.md) | todo | | | create/use/revoke from the phone |
+| C3 | Phone digest (existing briefing, phone delivery) | [C3](C3-phone-digest.md) | todo | | | notification + audio on the phone |
+| C1 | SKILL.md standard + Hermes importer | [C1](C1-skills-standard-import.md) | todo | | | import and use one skill |
+| C2 | Skill trust tiers + capability list | [C2](C2-skill-trust-tiers.md) | todo | | | |
+| C4 | Speech back-end registry with fallback | [C4](C4-speech-fallback.md) | todo | | | simulate Edge TTS outage |
+| C5 | Declarative operators for scheduled bots | [C5](C5-operators.md) | todo | | | one operator running on schedule |
+
+Build order and reasons: [00-master-plan.md](00-master-plan.md#3-order-and-dependencies). Live checks are collected in [LIVE-CHECKLIST.md](LIVE-CHECKLIST.md).
