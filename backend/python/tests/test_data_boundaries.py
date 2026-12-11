@@ -105,6 +105,7 @@ OUTBOUND = {
     "api/routes/voice.py": "stt",
     "api/routes/voice2.py": "tts",
     "api/routes/voice_profile.py": "tts voice list",
+    "core/speech_backends.py": "tts back-ends (Edge voices; optional fallback voice provider, off unless configured)",
     "core/files/service.py": "URL file viewer (SSRF-guarded, off by default)",
     "core/llm/providers.py": "chat:*",
     "core/providers/ai_provider.py": "chat:* / stt",

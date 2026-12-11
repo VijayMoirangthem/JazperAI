@@ -62,9 +62,14 @@ def _speech_to_text(s: dict) -> list[dict]:
 
 
 def _text_to_speech(s: dict) -> list[dict]:
-    return [flow("tts", "Text-to-speech", "Microsoft Edge online voices (speech.platform.bing.com)", "the text of each reply that is spoken aloud",
-                 "active", "warn", "when a reply is read aloud (voice mode, digest audio)",
-                 "Turn off spoken replies in the app; a different voice provider can be set later (C4)")]
+    out = [flow("tts", "Text-to-speech", "Microsoft Edge online voices (speech.platform.bing.com)", "the text of each reply that is spoken aloud",
+                "active", "warn", "when a reply is read aloud (voice mode, digest audio)",
+                "Turn off spoken replies in the app")]
+    fb = s.get("tts_fallback_host")
+    if fb:
+        out.append(flow("tts_fallback", "Text-to-speech (fallback voice)", fb, "the text of a reply, only when the first voice fails",
+                        "active", "warn", "only if Edge voices are down or too slow", "Remove TTS_FALLBACK_BASE_URL / TTS_FALLBACK_API_KEY from the settings"))
+    return out
 
 
 def _embeddings(s: dict) -> list[dict]:
@@ -181,6 +186,12 @@ async def collect() -> dict:
         log.info("boundary snapshot: providers unavailable (%s)", e)
     snap["stt_base_url"] = settings.AI_BASE_URL
     snap["stt_has_key"] = bool(settings.AI_API_KEY)
+    try:
+        from core import speech_backends
+        if speech_backends.BACKENDS["openai_compat"].configured() and "openai_compat" in speech_backends.chain():
+            snap["tts_fallback_host"] = host_of(speech_backends.BACKENDS["openai_compat"]._get("TTS_FALLBACK_BASE_URL"))
+    except Exception:  # noqa: BLE001
+        pass
     try:
         from core.services import embedding_service as es
         snap["embedding"] = {"configured": es.configured(), "space_ok": es.memory_space_ok(), "base_url": settings.EMBEDDING_BASE_URL}

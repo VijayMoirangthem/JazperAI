@@ -47,33 +47,16 @@ async def speak(text: str, voice: str = DEFAULT_VOICE):
 
 
 async def synth_complete(text: str, voice: str, attempts: int = 3, per_attempt_s: float = 6.0) -> bytes:
-    """The whole audio, or an error: retries when Microsoft's speech service drops the connection (it does, occasionally).
-    A streamed reply cannot be retried once the first byte is sent: the client would get a broken file with HTTP 200."""
-    import asyncio
-
-    import edge_tts
-
-    from core import health_stats
-    last: Exception | None = None
-    for i in range(attempts):
-        async def attempt() -> bytes:
-            buf = bytearray()
-            async for chunk in edge_tts.Communicate(text, voice).stream():
-                if chunk["type"] == "audio":
-                    buf += chunk["data"]
-            return bytes(buf)
-
-        try:
-            data = await asyncio.wait_for(attempt(), timeout=per_attempt_s)  # a stalled connection once held a reply for 66 s
-            if data:
-                health_stats.record("tts", True)
-                return data
-            last = RuntimeError("no audio received")
-        except Exception as e:  # noqa: BLE001 - any failure or timeout of the remote service is retried
-            last = e
-        await asyncio.sleep(0.3 * (i + 1))
-    health_stats.record("tts", False, str(last))
-    raise HTTPException(502, f"speech service unavailable: {str(last)[:100]}")
+    """The whole audio, or an error: retries when Microsoft's speech service drops the connection (it does, occasionally), and moves on to a
+    fallback voice if one is configured (core/speech_backends.py). A streamed reply cannot be retried once the first byte is sent."""
+    from core import health_stats, speech_backends
+    try:
+        data, _backend = await speech_backends.synth(text, voice, attempts, per_attempt_s)
+        health_stats.record("tts", True)
+        return data
+    except Exception as e:  # noqa: BLE001
+        health_stats.record("tts", False, str(e))
+        raise HTTPException(502, f"speech service unavailable: {str(e)[:100]}")
 
 
 @router.get("/speak-complete")

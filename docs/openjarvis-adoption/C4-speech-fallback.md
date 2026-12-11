@@ -26,3 +26,8 @@ Chain order, first-success, skip unconfigured, breaker open/half-open/close with
 
 ## Live checks
 Simulate an Edge TTS outage (block the host); confirm the fallback voice or a clean text-only reply, and that the breaker recovers.
+
+## Built (2026-12-12)
+* `core/speech_backends.py`: `Breaker` (3 failures in 2 min -> skipped 5 min -> one trial), `EdgeBackend`, `OpenAICompatBackend` (exists only when `TTS_FALLBACK_BASE_URL` and `TTS_FALLBACK_API_KEY` are set), `chain()` from `TTS_CHAIN` (default `edge,openai_compat`), `synth()`, `status()`. `voice2.synth_complete` now calls it, so the old retries (3 x 6 s on the last/only back-end) are unchanged when no fallback is configured.
+* **No fallback provider is configured.** Out of the box behaviour is identical to before. Naming and paying for a second voice provider is your decision; the data-boundary report lists it as soon as it is set.
+* Not built: speech-to-text chain (only one cloud STT is in use; the registry pattern is the same and can be added when a second provider is chosen), breaker state in the self-check (the existing passive TTS health signal still works), and the streaming `/speak` route stays Edge-only (it cannot be retried once streaming).
