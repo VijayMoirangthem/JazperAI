@@ -6,4 +6,4 @@ Keep their licence header on any file taken.
 
 | Date | Their file | Our file | Copied / adapted / idea only |
 |---|---|---|---|
-| (nothing copied yet) | | | |
+| 2026-12-12 | src/openjarvis/agents/loop_guard.py | backend/python/agents/loop_guard.py | adapted (canonical-JSON hashing, per-request context var, fails open; Rust bridge, event bus and context compression dropped) |

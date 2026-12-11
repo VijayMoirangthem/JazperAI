@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator
 
 from agents import comms, connector, orgchart, skills, workspaces
 from agents.registry import BotDef, registry
+from agents import loop_guard
 from core import finops, hitl, untrusted
 from core.llm.types import LLMRequest, Usage
 from hub.hub import ToolError, hub
@@ -693,10 +694,22 @@ async def _rounds(r, slug: str, system: str, msgs: list[dict], tier: str, trace:
         label = f"{name} {args.get('slug') or args.get('connector') or args.get('name') or ''}".strip()
         yield {"tool": {"name": name, "label": label, "status": "running"}}
         await comms.log(slug, f"tool:{name}", "tool", json.dumps(args, default=str)[:600])
-        try:
-            result = await run_tool(name, args, slug)
-        except Exception as e:
-            result = f"error: {str(e)[:200]}"
+        verdict = loop_guard.check(name, args)
+        if verdict.blocked:  # same call again and again (or tools ping-ponging): stop and say why instead of burning rounds
+            await comms.log(slug, "system", "event", "loop guard blocked: " + verdict.reason)
+            yield {"tool": {"name": name, "label": label, "status": "error", "result": "stopped: " + verdict.reason}}
+            yield {"delta": loop_guard.stop_text(verdict)}
+            if last_usage:
+                yield {"usage": last_usage}
+            return
+        if verdict.action == "warn":  # do not run it; tell the model so it can change course
+            await comms.log(slug, "system", "event", "loop guard warned: " + verdict.reason)
+            result = loop_guard.warn_text(verdict)
+        else:
+            try:
+                result = await run_tool(name, args, slug)
+            except Exception as e:
+                result = f"error: {str(e)[:200]}"
         await comms.log(slug, f"tool:{name}", "result", result[:600])
         trace.append(f"{name}({json.dumps(args, default=str)[:80]}) -> {result[:80]}")
         yield {"tool": {"name": name, "label": label, "status": "error" if result.startswith(("error", "blocked")) else "ok", "result": result[:300]}}
@@ -728,6 +741,7 @@ async def stream_with_tools(r, system: str, msgs: list[dict], tier: str, agent: 
     """Yields {"delta"} | {"tool"} | {"ui"} | {"usage"}. Tool-call rounds are buffered, plain answers are streamed."""
     token = _ui.set([])
     scope = untrusted.begin()  # one taint scope per request; delegated bots share it
+    lg = loop_guard.begin()  # one loop guard per request, shared the same way
     trace: list[str] = []
     answer: list[str] = []
     tainted = False
@@ -752,6 +766,7 @@ async def stream_with_tools(r, system: str, msgs: list[dict], tier: str, agent: 
     finally:
         _ui.reset(token)
         untrusted.end(scope)
+        loop_guard.end(lg)
     if not tainted:  # never learn (skills, memory) from a turn that handled untrusted content
         _spawn_review(r, agent, msgs[-1]["content"] if msgs else "", trace, "".join(answer))
 
@@ -769,6 +784,7 @@ async def run_bot(slug: str, text: str, asker: str = "jasper") -> str:
     system, tier = _persona(slug)
     r = await get_router()
     tok = _depth.set(_depth.get() + 1)
+    lg = loop_guard.begin() if loop_guard.current() is None else None  # headless top-level run (scheduler); nested runs share the parent's guard
     announce(slug, "working", bubble=text[:100])
     try:
         b = registry.routable(slug)
@@ -782,4 +798,6 @@ async def run_bot(slug: str, text: str, asker: str = "jasper") -> str:
             return res.text
     finally:
         _depth.reset(tok)
+        if lg is not None:
+            loop_guard.end(lg)
         announce(slug, "idle")

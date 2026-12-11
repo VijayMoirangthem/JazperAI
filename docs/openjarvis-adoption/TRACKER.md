@@ -5,7 +5,7 @@ Branch `claude/resource-aware-agents`. Nothing is merged or deployed.
 
 | # | Item | Design | Status | Commit | Tests | Live check still needed |
 |---|---|---|---|---|---|---|
-| A1 | Loop guard in the tool loop | [A1](A1-loop-guard.md) | todo | | | real tool loop on a stuck prompt |
+| A1 | Loop guard in the tool loop | [A1](A1-loop-guard.md) | built | pending | 11 new; 51 neighbours pass | real tool loop on a stuck prompt |
 | A4 | SSRF guard for URL-fetching code | [A4](A4-ssrf-guard.md) | todo | | | |
 | A3 | Data-boundary report ("what leaves this PC") | [A3](A3-data-boundary-report.md) | todo | | | view on phone/desktop |
 | A2 | Checklist judge for the quality test set | [A2](A2-checklist-judge.md) | todo | | | first judged run |
