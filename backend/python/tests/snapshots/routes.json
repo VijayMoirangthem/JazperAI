@@ -1493,6 +1493,10 @@
  ],
  [
   "GET",
+  "/api/skills/{name}/export"
+ ],
+ [
+  "GET",
   "/api/slo/"
  ],
  [
@@ -2554,6 +2558,10 @@
  [
   "GET",
   "/api/v1/skills/{name}"
+ ],
+ [
+  "GET",
+  "/api/v1/skills/{name}/export"
  ],
  [
   "GET",
@@ -3897,6 +3905,10 @@
  ],
  [
   "POST",
+  "/api/skills/{name}/review"
+ ],
+ [
+  "POST",
   "/api/slo/chaos/{name}"
  ],
  [
@@ -4766,6 +4778,10 @@
  [
   "POST",
   "/api/v1/skills/{name}/enabled"
+ ],
+ [
+  "POST",
+  "/api/v1/skills/{name}/review"
  ],
  [
   "POST",

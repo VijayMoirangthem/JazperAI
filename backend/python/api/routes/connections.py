@@ -105,8 +105,34 @@ async def save_skill(body: SkillIn):
 
 @skills_router.post("/{name}/enabled")
 async def enable(name: str, enabled: bool = True):
-    await skills.set_enabled(name, enabled)
+    ok = await skills.set_enabled(name, enabled)
+    if enabled and not ok:
+        raise HTTPException(409, "this skill is imported and not reviewed yet: review it first (POST /{name}/review)")
     return {"name": name, "enabled": enabled}
+
+
+class SkillReviewIn(BaseModel):
+    approve: bool
+    acknowledge_dangerous: bool = False
+
+
+@skills_router.post("/{name}/review")
+async def review_skill(name: str, body: SkillReviewIn):
+    """Founder's decision on an imported skill: approve (enables it; dangerous capabilities need acknowledge_dangerous) or reject (deletes it)."""
+    r = await skills.review(name, body.approve, "founder", body.acknowledge_dangerous)
+    if not r["ok"]:
+        raise HTTPException(409 if r.get("needs_ack") else 404, r["error"])
+    return r
+
+
+@skills_router.get("/{name}/export")
+async def export_skill(name: str):
+    """The skill as a SKILL.md text (backup or sharing)."""
+    from agents.skill_format import to_skill_md
+    s = await skills.view(name, count_use=False)
+    if not s:
+        raise HTTPException(404, "no such skill")
+    return {"name": name, "skill_md": to_skill_md(s["name"], s["description"], s["body"], s["version"])}
 
 
 # ── workspaces: folders a group's bots may work in ────────────────────────────────────────────────────

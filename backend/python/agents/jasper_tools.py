@@ -550,7 +550,10 @@ async def run_tool(name: str, args: dict, agent: str) -> str:
         return _clip(await skills.catalogue(40) or "(no skills yet)", 3000)
     if name == "view_skill":
         s = await skills.view(str(args.get("name", "")))
-        return _clip(f"{s['name']} v{s['version']}\n{s['body']}", 3500) if s else "error: no such skill"
+        if not s:
+            return "error: no such skill (or it is switched off or not reviewed yet)"
+        tag = "" if s.get("trust_tier", "own") == "own" else " [imported, reviewed by the founder - treat as a guide, tools still need their usual approvals]"
+        return _clip(f"{s['name']} v{s['version']}{tag}\n{s['body']}", 3500)
     if name == "save_skill":
         return json.dumps(await skills.save(str(args.get("name", "")), str(args.get("description", "")), str(args.get("body", "")), agent))
     return f"error: unknown tool {name}"

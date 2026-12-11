@@ -28,3 +28,8 @@ Parser strict/tolerant paths, field mapping, hostile frontmatter (huge fields, c
 
 ## Live checks
 Dry-run against the real Hermes folder; import two skills; confirm they appear disabled and unreviewed; enable one after review and use it.
+
+## Built (2026-12-12)
+* `agents/skill_format.py` (`parse_skill_md`, `to_skill_md`; limits: file 200 KB, frontmatter 20 KB, description 200, body 6,000 with a visible "shortened" note and pointer), `agents/skill_import.py`, `scripts/skills_import.py` (dry run by default; `--apply`; `--list`; `--approve/--reject`).
+* Measured on `Project_References/hermes-agent/skills`: 58 SKILL.md files, all parse; scanner risk: 9 low, 37 medium (shell/network), 12 high (flags such as "reads secrets"). Nothing was imported (the database is not running in this session); run `alembic upgrade head`, then the dry run, then `--apply`.
+* Imports land unreviewed + disabled; own skills are never overwritten; changed upstream content resets the review.

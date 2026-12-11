@@ -8,6 +8,8 @@ when nothing fits, otherwise do nothing. Every change is versioned in shared.ski
 import json
 import re
 
+from agents import skill_scan
+
 import structlog
 
 from core.llm.types import LLMRequest
@@ -26,22 +28,45 @@ REVIEW_SYSTEM = (
     '{"op":"patch","name":"existing-name","body":"full improved body","why":"..."}.')
 
 
+_USABLE = "enabled AND trust_tier <> 'unreviewed'"     # an unreviewed skill is never usable, whatever its enabled flag says
+
+
+async def _trust_ready() -> bool:
+    """False until migration 0022 has run: then every skill is treated as our own and importing stays off."""
+    global _TRUST
+    if _TRUST is None:
+        try:
+            await aio.fetch("SELECT trust_tier FROM shared.skills LIMIT 1")
+            _TRUST = True
+        except Exception:
+            return False
+    return _TRUST
+
+
+_TRUST: bool | None = None
+
+
 async def catalogue(limit: int = 12) -> str:
-    """Compact skill index for prompts (name: description), most used first."""
+    """Compact skill index for prompts (name: description), most used first. Imported skills carry an [imported] marker."""
     try:
-        rows = await aio.fetch("SELECT name, description FROM shared.skills WHERE enabled ORDER BY uses DESC, updated_at DESC LIMIT $1", limit)
+        if await _trust_ready():
+            rows = await aio.fetch(f"SELECT name, description, trust_tier FROM shared.skills WHERE {_USABLE} ORDER BY uses DESC, updated_at DESC LIMIT $1", limit)
+        else:
+            rows = await aio.fetch("SELECT name, description, 'own' AS trust_tier FROM shared.skills WHERE enabled ORDER BY uses DESC, updated_at DESC LIMIT $1", limit)
     except Exception:
         return ""
-    return "\n".join(f"- {r['name']}: {r['description'][:110]}" for r in rows)
+    return "\n".join(f"- {r['name']}{'' if r['trust_tier'] == 'own' else ' [imported]'}: {r['description'][:110]}" for r in rows)
 
 
 async def list_skills() -> list[dict]:
+    extra = ", source, trust_tier, capabilities, scan, reviewed_at, reviewed_by" if await _trust_ready() else ""
     return [dict(r) for r in await aio.fetch(
-        "SELECT name, description, owner, version, uses, wins, losses, created_by, enabled, updated_at, last_used_at FROM shared.skills ORDER BY uses DESC, name")]
+        f"SELECT name, description, owner, version, uses, wins, losses, created_by, enabled, updated_at, last_used_at{extra} FROM shared.skills ORDER BY uses DESC, name")]
 
 
 async def view(name: str, count_use: bool = True) -> dict | None:
-    rows = await aio.fetch("SELECT * FROM shared.skills WHERE name=$1 AND enabled", name)
+    cond = _USABLE if await _trust_ready() else "enabled"
+    rows = await aio.fetch(f"SELECT * FROM shared.skills WHERE name=$1 AND {cond}", name)
     if not rows:
         return None
     if count_use:
@@ -56,9 +81,15 @@ async def save(name: str, description: str, body: str, by: str, reason: str = ""
     if not description.strip() or not body.strip():
         return {"ok": False, "error": "description and body are required"}
     body = body.strip()[:BODY_MAX]
-    cur = await aio.fetch("SELECT version FROM shared.skills WHERE name=$1", name)
+    trust = await _trust_ready()
+    cur = await aio.fetch(f"SELECT version{', trust_tier' if trust else ''} FROM shared.skills WHERE name=$1", name)
     if cur and create_only:
         return {"ok": False, "error": f"skill {name} exists; patch it instead"}
+    if cur and trust and cur[0]["trust_tier"] != "own":
+        if by != "founder":
+            return {"ok": False, "error": f"skill {name} is imported; only the founder can change it (copy it under a new name instead)"}
+        # editing an imported skill by hand makes it the founder's own: it was read and changed by them
+        await aio.execute("UPDATE shared.skills SET trust_tier='own', reviewed_at=now(), reviewed_by='founder', enabled=true, capabilities='[]', scan='{}' WHERE name=$1", name)
     if cur:
         v = cur[0]["version"] + 1
         await aio.execute("UPDATE shared.skills SET description=$2, body=$3, version=$4, updated_at=now() WHERE name=$1", name, description.strip()[:200], body, v)
@@ -70,7 +101,40 @@ async def save(name: str, description: str, body: str, by: str, reason: str = ""
 
 
 async def set_enabled(name: str, enabled: bool) -> bool:
+    """Switch a skill on or off. An unreviewed skill cannot be switched on: it has to be reviewed (review())."""
+    if enabled and await _trust_ready():
+        return bool(await aio.execute("UPDATE shared.skills SET enabled=true WHERE name=$1 AND trust_tier <> 'unreviewed'", name))
     return bool(await aio.execute("UPDATE shared.skills SET enabled=$2 WHERE name=$1", name, enabled))
+
+
+async def review(name: str, approve: bool, by: str = "founder", acknowledge_dangerous: bool = False) -> dict:
+    """The founder's decision on an imported skill. Approve -> imported_vetted + enabled (dangerous capabilities must be acknowledged);
+    reject -> deleted. Skills of our own never need this."""
+    rows = await aio.fetch("SELECT trust_tier, capabilities, scan FROM shared.skills WHERE name=$1", name)
+    if not rows:
+        return {"ok": False, "error": "no such skill"}
+    row = rows[0]
+    if row["trust_tier"] == "own":
+        return {"ok": False, "error": "this is one of your own skills; nothing to review"}
+    if not approve:
+        await aio.execute("DELETE FROM shared.skills WHERE name=$1", name)
+        await _audit("skill-rejected", {"skill": name, "by": by})
+        return {"ok": True, "action": "rejected"}
+    caps = row["capabilities"] if isinstance(row["capabilities"], list) else json.loads(row["capabilities"] or "[]")
+    danger = [c for c in caps if c in skill_scan.DANGEROUS]
+    if danger and not acknowledge_dangerous:
+        return {"ok": False, "error": "this skill can " + ", ".join(danger) + "; approve again and confirm you accept that", "needs_ack": danger}
+    await aio.execute("UPDATE shared.skills SET trust_tier='imported_vetted', enabled=true, reviewed_at=now(), reviewed_by=$2 WHERE name=$1", name, by)
+    await _audit("skill-approved", {"skill": name, "by": by, "dangerous": danger})
+    return {"ok": True, "action": "approved", "dangerous": danger}
+
+
+async def _audit(event: str, data: dict) -> None:
+    try:
+        from core import audit
+        await audit.write("create_origins", event, data)
+    except Exception as e:  # noqa: BLE001 - the audit line must not undo a review
+        log.warning("skill audit failed", error=str(e)[:120])
 
 
 async def outcome(name: str, win: bool) -> None:

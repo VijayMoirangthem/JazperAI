@@ -13,8 +13,8 @@ Branch `claude/resource-aware-agents`. Nothing is merged or deployed.
 | B1 | Local knowledge index (Gmail, Drive, Calendar) | [B1](B1-knowledge-index.md) | built | e119645 | 57 new (31 store/search/sync + 26 wiring); full non-db suite 719 passed before B1 | real backfill, counts vs Gmail, memory use |
 | B2 | Standing rules (scoped Tier-3 permissions) | [B2](B2-standing-rules.md) | built | (this commit) | 49 backend + 10 mobile new; full non-db backend suite 825 passed; mobile 351 passed, tsc clean | create/use/revoke from the phone |
 | C3 | Phone digest (existing briefing, phone delivery) | [C3](C3-phone-digest.md) | built | (next commit) | 16 backend + 4 mobile new; mobile 351 passed, tsc clean | notification + audio on the phone |
-| C1 | SKILL.md standard + Hermes importer | [C1](C1-skills-standard-import.md) | todo | | | import and use one skill |
-| C2 | Skill trust tiers + capability list | [C2](C2-skill-trust-tiers.md) | todo | | | |
+| C1 | SKILL.md standard + Hermes importer | [C1](C1-skills-standard-import.md) | built | (this commit) | 46 new (shared with C2); Hermes tree: 58/58 files parse | run migration 0022, dry-run, import two, review one, use it |
+| C2 | Skill trust tiers + capability list | [C2](C2-skill-trust-tiers.md) | built | (this commit) | scanner, trust rules, review flow covered by the same 46 | import a skill that mentions sending mail: refused until reviewed |
 | C4 | Speech back-end registry with fallback | [C4](C4-speech-fallback.md) | todo | | | simulate Edge TTS outage |
 | C5 | Declarative operators for scheduled bots | [C5](C5-operators.md) | todo | | | one operator running on schedule |
 

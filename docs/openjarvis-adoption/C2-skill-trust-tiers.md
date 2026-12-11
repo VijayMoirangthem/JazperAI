@@ -26,3 +26,9 @@ Tier assignment; capability inference from sample bodies; scanner on injection/e
 
 ## Live checks
 Import one skill that mentions sending mail: it must show as dangerous and refuse to run until you review it.
+
+## Built (2026-12-12): what exists and what differs from the design
+* Migration `0022_skill_trust.py` (columns + a `scan` json column). Until it runs, `skills._trust_ready()` is false: skills behave as before and the importer refuses to run.
+* `agents/skill_scan.py` (capabilities, injection/exfiltration/hidden-character flags, risk low/medium/high), `agents/skills.py` (`review`, tier-aware `view`/`catalogue`/`save`/`set_enabled`), routes `POST /api/skills/{name}/review`, `GET /api/skills/{name}/export` (the skill list already returns tier/capabilities/scan).
+* Rule enforced in code: an `unreviewed` skill is never returned by `view` or the catalogue, and cannot be switched on except through `review`; approving a skill with dangerous capabilities (`mail.send`, `files.share`, `shell`, `network`) needs an explicit acknowledgement; bots cannot patch imported skills; a founder edit turns it into an own skill.
+* Differences: the "bot allowlist must contain every capability" rule is NOT built (our bots have no per-capability allowlist; dangerous actions stay gated by the tool-level approvals). The review UI is the API + `scripts/skills_import.py --list/--approve/--reject`; no desktop/phone screen yet (open item).
