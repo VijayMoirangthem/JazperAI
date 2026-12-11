@@ -19,3 +19,5 @@ Branch `claude/resource-aware-agents`. Nothing is merged or deployed.
 | C5 | Declarative operators for scheduled bots | [C5](C5-operators.md) | built | (this commit) | 29 backend + 2 mobile new; mobile 353 passed, tsc clean | enable one operator; run at schedule; state survives restart |
 
 Build order and reasons: [00-master-plan.md](00-master-plan.md#3-order-and-dependencies). Live checks are collected in [LIVE-CHECKLIST.md](LIVE-CHECKLIST.md).
+
+**2026-12-12:** all 12 items are `built`; none is `verified` yet. Full non-db backend suite: 934 passed, 1 skipped (100 db/integration tests need Postgres and were not run). Mobile: 353 passed, tsc clean. Commits are on `claude/resource-aware-agents`, not merged, not pushed after e119645.
