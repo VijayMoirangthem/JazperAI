@@ -74,7 +74,8 @@ def ingest_url(url: str) -> dict:
     from urllib.parse import urlparse
 
     try:
-        resp = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        from core import ssrf
+        resp = ssrf.safe_get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})  # refuses private/internal targets
         resp.raise_for_status()
         content_type = resp.headers.get("content-type", "")
         raw = resp.text

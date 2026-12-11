@@ -106,12 +106,8 @@ class FileService:
         host = parsed.hostname.lower()
         if allowed and not any(host == h or host.endswith("." + h) for h in allowed):
             raise PermissionError("URL host is not in the configured allow-list")
-        try:
-            ips = {row[4][0] for row in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
-        except OSError as exc:
-            raise ValueError("could not resolve URL host") from exc
-        if not ips or any(not ipaddress.ip_address(ip).is_global for ip in ips):
-            raise PermissionError("private, loopback and link-local URL hosts are blocked")
+        from core import ssrf
+        ssrf.check_url(raw, https_only=True)  # PermissionError (SSRFError) for private, loopback, link-local, CGNAT and metadata hosts
         return raw, host
 
     def _url_ref(self, raw: str) -> FileRef:

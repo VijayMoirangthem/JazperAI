@@ -37,7 +37,8 @@ def _scrape_requests(url: str, timeout: int = 10) -> tuple[str, str]:
                 "Chrome/124.0.0.0 Safari/537.36"
             )
         }
-        resp = requests.get(url, headers=headers, timeout=timeout)
+        from core import ssrf
+        resp = ssrf.safe_get(url, headers=headers, timeout=timeout)  # refuses private/internal targets and re-checks every redirect
         resp.raise_for_status()
 
         soup = BeautifulSoup(resp.text, "html.parser")
