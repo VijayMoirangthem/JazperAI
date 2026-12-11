@@ -119,6 +119,7 @@ OUTBOUND = {
     "core/services/telegram_service.py": "telegram (off by founder decision)",
     "core/ssrf.py": "the guarded fetch itself",
     "evalset/runner.py": "local API call to the test backend",
+    "evalset/judge.py": "chat:* (test prompts and answers only, to the configured cloud model)",
 }
 PATTERN = (r"^\s*(import|from) (httpx|requests|aiohttp|edge_tts|smtplib|urllib\.request|websockets|openai|groq|boto3|google\.)"
            r"|\b(httpx|requests|aiohttp)\.(get|post|put|AsyncClient|Client|request|Session)|edge_tts\.|smtplib\.|urllib\.request|AsyncOpenAI|openai\.OpenAI")

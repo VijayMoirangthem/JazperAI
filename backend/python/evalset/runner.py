@@ -92,6 +92,8 @@ def summarize(results: list[dict]) -> dict:
     firsts = [r["first_text_s"] for r in results if r.get("first_text_s") is not None]
     return {
         "n": n,
+        "judge_skipped": sum(1 for r in results if (r.get("judge") or {}).get("status") == "skipped"),
+        "judged": sum(1 for r in results if (r.get("judge") or {}).get("status") == "judged"),
         "passed": passed,
         "pass_rate": round(passed / n, 4) if n else 0.0,
         "categories": {k: {"n": v["n"], "passed": v["passed"], "p50_s": _pct(v["totals"], 0.5)} for k, v in sorted(by_cat.items())},
@@ -171,12 +173,19 @@ class HttpCaller:
         return res
 
 
-async def run_suite(call: Caller, tasks: list[Task], progress: Callable[[int, int, dict], None] | None = None) -> list[dict]:
-    """One task at a time (never adds load while it measures); returns scored results."""
+async def run_suite(call: Caller, tasks: list[Task], progress: Callable[[int, int, dict], None] | None = None, judge=None) -> list[dict]:
+    """One task at a time (never adds load while it measures); returns scored results.
+    With a judge (evalset.judge.ChecklistJudge), tasks that passed the keyword checks and have a checklist are also graded by it; it can only add failures."""
     results = []
     for i, task in enumerate(tasks, 1):
         r = await call(task.prompt)
         row = {"id": task.id, "category": task.category, "prompt": task.prompt, **r, **score_task(task, r)}
+        if judge is not None and task.checklist and row["passed"]:
+            v = await judge.judge(task.prompt, r.get("text") or "", task.checklist)
+            row["judge"] = v
+            if v["status"] == "judged" and v["failed"]:
+                row["passed"] = False
+                row["failures"] = ["judge: " + f for f in v["failed"]]
         row["text"] = (row.get("text") or "")[:600]
         results.append(row)
         if progress:
@@ -219,13 +228,20 @@ def format_report(summary: dict, cmp: dict | None = None) -> str:
         lines.append(f"  FAIL {f['id']}: {'; '.join(f['why'])}")
     if cmp and cmp.get("regression"):
         lines.append("  REGRESSION: " + "; ".join(cmp["reasons"]))
+    sk = summary.get("judge_skipped")
+    if sk:
+        lines.append(f"  judge skipped for {sk} task(s) (limit reached or provider unavailable); their keyword result stands")
     return "\n".join(lines)
 
 
 async def main_async(args) -> int:
     tasks = select(args.category, args.nightly, args.limit)
     caller = HttpCaller(args.base)
-    results = await run_suite(caller, tasks, progress=lambda i, n, r: print(f"[{i}/{n}] {'ok  ' if r['passed'] else 'FAIL'} {r['id']}  {r.get('total_s')}s"))
+    judge = None
+    if args.judge:
+        from evalset import judge as jd
+        judge = jd.ChecklistJudge(jd.cloud_call_model(), limit=args.judge_limit)
+    results = await run_suite(caller, tasks, judge=judge, progress=lambda i, n, r: print(f"[{i}/{n}] {'ok  ' if r['passed'] else 'FAIL'} {r['id']}  {r.get('total_s')}s"))
     summary = summarize(results)
     prev = latest_run()
     path = save_run(summary, results)
@@ -241,6 +257,8 @@ def main() -> None:
     ap.add_argument("--category")
     ap.add_argument("--nightly", action="store_true", help="the lighter subset used for the nightly run")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--judge", action="store_true", help="also grade replies with the yes/no checklist judge (one cheap cloud call per task)")
+    ap.add_argument("--judge-limit", type=int, default=20, help="most judged tasks per run")
     raise SystemExit(asyncio.run(main_async(ap.parse_args())))
 
 
