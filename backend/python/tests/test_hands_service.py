@@ -171,3 +171,12 @@ async def test_run_history_and_boundary_flow(env):
     off = data_boundaries.build({"hands": {"enabled": False, "provider": "", "consented": False}})
     f = lambda rep: next(r for r in rep["flows"] if r["id"] == "hands_screen")  # noqa: E731
     assert f(on)["status"] == "active" and f(on)["risk"] == "warn" and f(off)["status"] == "off"
+
+
+async def test_the_risk_model_may_not_use_an_unconsented_provider(env):
+    ready()
+    service.configure(decider_model="openai:gpt-x")
+    await refused("no_consent")
+    service.consent("openai")
+    await service.start("x", source="desktop")
+    await service._pending_task

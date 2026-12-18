@@ -26,8 +26,11 @@ class RouterProvider:
     supports_images = True
     supports_audio_in = False
 
-    def __init__(self, tier: str = "standard", pin: str | None = None, router=None, temperature: float = 0.2):
-        self.tier, self.pin, self._router, self.temperature = tier, pin, router, temperature
+    def __init__(self, tier: str = "standard", pin: str | None = None, router=None, temperature: float = 0.2, strict: bool = False):
+        # strict: the call goes to exactly `pin` and never falls back to another provider (screen pictures may only reach the consented one).
+        self.tier, self.pin, self._router, self.temperature, self.strict = tier, pin, router, temperature, strict
+        if strict and (not pin or ":" not in pin):
+            raise ValueError("a strict provider needs provider:model")
         self.name = f"router:{pin or tier}"
         self.timing = StreamTiming()
         self.usage = None
@@ -59,7 +62,7 @@ class RouterProvider:
         router = await self._get_router()
         try:
             self.timing.mark_headers()
-            async for item in router.stream(req):
+            async for item in (router.stream_pinned(req) if self.strict else router.stream(req)):
                 if isinstance(item, Usage):
                     self.usage = item
                     self.timing.input_tokens, self.timing.output_tokens = item.input_tokens, item.output_tokens
@@ -67,6 +70,8 @@ class RouterProvider:
                 if item:
                     self.timing.mark_token()
                     yield item
+        except LookupError as e:
+            raise ProviderError(f"the chosen model is unavailable: {e}"[:160]) from e
         except LLMError as e:
             raise ProviderError(f"HTTP {_status(str(e))} from the model: {str(e)[:120]}" if _status(str(e)) else str(e)[:160]) from e
         finally:

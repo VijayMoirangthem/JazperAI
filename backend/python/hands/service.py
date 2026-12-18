@@ -150,7 +150,7 @@ def available() -> tuple[bool, str]:
     if sys.platform != "win32":
         return False, "Hands controls the Windows PC it runs on; this backend is not on Windows"
     if not _engine_ok():
-        return False, "this Python's regex engine is unsafe for the safety gate (" + selftest.explain().splitlines()[0] + "); run the backend on Python 3.12"
+        return False, "this Python's regex engine is unsafe for the safety gate (" + ((selftest.explain().splitlines() or ["self-test failed"])[0])[:200] + "); run the backend on Python 3.12"
     return True, ""
 
 
@@ -215,8 +215,9 @@ def _make_run(task: str, s: dict, confirm) -> HandsRun:
     from .decider import cloud_decider
     from .provider import RouterProvider
 
-    provider = RouterProvider(tier="standard", pin=s["vision_model"])
-    decider = cloud_decider(s["decider_model"] or None)
+    # Both go to the consented provider only (strict pins): the risk check also looks at the screen.
+    provider = RouterProvider(tier="standard", pin=s["vision_model"], strict=True)
+    decider = cloud_decider(s["decider_model"] or s["vision_model"])
     DIR.mkdir(parents=True, exist_ok=True)
     return HandsRun(task, provider=provider, decider=decider, capture_backend=make_backend("mss"), display=pick_display(0),
                     input_backend=make_input_backend(True), confirm=confirm, runs_dir=DIR / "runs", tasks_db=DIR / "tasks.sqlite",
@@ -264,6 +265,8 @@ def check_can_start(task: str, source: str) -> dict:
         raise HandsRefused("Choose which cloud model may look at your screen first (Settings > Control my PC).", "no_model")
     if provider_of(s["vision_model"]) not in s["consented"]:
         raise HandsRefused(f"You have not yet allowed {provider_of(s['vision_model'])} to see your screen. Allow it in Settings > Control my PC.", "no_consent")
+    if s["decider_model"] and provider_of(s["decider_model"]) not in s["consented"]:
+        raise HandsRefused(f"The risk-check model uses {provider_of(s['decider_model'])}, which you have not allowed to see your screen.", "no_consent")
     t = (task or "").strip()
     if not t:
         raise HandsRefused("Say what you want done.", "empty")

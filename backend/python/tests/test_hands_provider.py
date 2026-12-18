@@ -83,3 +83,42 @@ def test_gate_falls_back_to_the_offline_check_when_the_cloud_decider_breaks():
     v = asyncio.run(gate.check(cmd, frame(), context="Task: pay the invoice"))
     assert v.action in ("confirm", "allow", "deny")      # it answered instead of raising
     assert "local" in (v.backend or "") or v.action == "confirm"
+
+
+def test_a_strict_provider_never_uses_the_fallback_chain():
+    class Router(FakeRouter):
+        async def stream_pinned(self, req):
+            self.seen.append(("pinned", req.pin))
+            yield "wait 100"
+            yield Usage(provider="p", model="m", input_tokens=1, output_tokens=1)
+
+    r = Router([])
+    p = RouterProvider(tier="standard", pin="groq:vision-model", router=r, strict=True)
+    assert collect(p, images=[frame()]) == ["wait 100"] and r.seen == [("pinned", "groq:vision-model")]
+    with pytest.raises(ValueError):
+        RouterProvider(strict=True)                       # no pin, no strict call
+    assert cloud_decider("groq:x").provider.strict is True and cloud_decider(None).provider.strict is False
+
+
+def test_a_missing_pinned_provider_is_an_error_not_a_silent_fallback():
+    class Router(FakeRouter):
+        async def stream_pinned(self, req):
+            raise LookupError("provider groq is not enabled or has no key")
+            yield
+
+    p = RouterProvider(pin="groq:m", router=Router([]), strict=True)
+    with pytest.raises(ProviderError, match="unavailable"):
+        collect(p)
+
+
+async def test_the_registry_refuses_an_unknown_pinned_provider(monkeypatch):
+    from core.llm import registry
+    from core.llm.types import LLMRequest
+
+    async def none(*a, **k):
+        return []
+    monkeypatch.setattr(registry.aio, "fetch", none)
+    router = registry.TieredRouter({})
+    with pytest.raises(LookupError):
+        async for _ in router.stream_pinned(LLMRequest(messages=[{"role": "user", "content": "x"}], pin="ghost:m")):
+            pass

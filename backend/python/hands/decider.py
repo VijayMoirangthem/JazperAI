@@ -9,6 +9,7 @@ from .provider import RouterProvider
 
 
 def cloud_decider(pin: str | None = None, router=None) -> StructuredDecider:
-    d = StructuredDecider(RouterProvider(tier="light", pin=pin, router=router, temperature=0.0))
+    """With a pin the questions (which carry screenshots) go to exactly that provider and nowhere else; without one, to the router's light tier."""
+    d = StructuredDecider(RouterProvider(tier="light", pin=pin, router=router, temperature=0.0, strict=bool(pin)))
     d.name = "cloud-light"
     return d

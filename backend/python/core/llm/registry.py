@@ -94,6 +94,30 @@ class TieredRouter:
             raise
         health_stats.record("llm", True)
 
+    async def stream_pinned(self, req: LLMRequest):
+        """Exactly req.pin ('provider:model'), NO tier fallback: for data that may only go to the provider the founder chose
+        (Jazper Hands screen pictures). An unknown, disabled or keyless provider raises LookupError instead of silently using another one."""
+        prov, _, model = (req.pin or "").partition(":")
+        if not prov or not model:
+            raise LookupError("a pinned call needs provider:model")
+        key = f"strict|{req.pin}|{req.tier}"
+        if key not in self._pins:
+            rows = await aio.fetch("SELECT slug, kind, base_url, secret_name, secret_env, local FROM shared.llm_providers WHERE slug=$1 AND enabled", prov)
+            if not rows or (rows[0]["kind"] != "cli" and not rows[0]["local"] and not _secret(rows[0])):
+                raise LookupError(f"provider {prov} is not enabled or has no key")
+            self._pins[key] = LLMRouter([_make(rows[0], model, req.tier)], attempts=2)
+        tier = await finops.check(req.tier)
+        req = req.model_copy(update={"tier": tier})
+        try:
+            async for item in self._pins[key].stream(req):
+                if isinstance(item, Usage):
+                    await finops.record(item, tier)
+                yield item
+        except Exception as e:
+            health_stats.record("llm", False, str(e))
+            raise
+        health_stats.record("llm", True)
+
     async def count_tokens(self, req: LLMRequest) -> int:
         return await self._for(req).count_tokens(req)
 
