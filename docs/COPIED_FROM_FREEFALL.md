@@ -8,3 +8,7 @@ Source: `Project_References/freefall` (https://github.com/walidboulanouar/freefa
 | 2026-12-18 | commands.py, draw.py, open_links.py, tlds.py | backend/python/hands/ (same names) | copied unchanged (grammar, ink verbs, open-link rules) |
 | 2026-12-18 | act/keys.py, act/events.py, act/mapping.py | backend/python/hands/act/ | copied unchanged |
 | 2026-12-18 | tests/test_commands.py | backend/python/tests/test_hands_commands.py | imports renamed; more ported tests follow with the modules they need |
+| 2026-12-18 | capture/ (gate, ring, capturer, backends, displays, displays_win) | backend/python/hands/capture/ | copied unchanged |
+| 2026-12-18 | _win32.py, act/windows.py, act/executor.py, act/interrupt.py, act/interrupt_win.py, act/quartz.py, act/backend.py, safety/killswitch.py, elements.py | backend/python/hands/ (same paths) | copied unchanged |
+| 2026-12-18 | tests: test_mss_capture, test_windows_input, test_windows_hook, test_windows_display | backend/python/tests/test_hands_*.py | imports renamed; 4 tests skipped until the loop (F4) exists |
+| 2026-12-18 | (idea) sensitive-window handling | backend/python/hands/winfocus.py, doctor.py | ours: foreground window reader and never-capture list (F-D10) |

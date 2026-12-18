@@ -7,7 +7,7 @@ Branch `claude/resource-aware-agents`. Nothing here is merged or deployed. **Not
 |---|---|---|---|---|---|---|
 | F0 | Analysis, plan, decisions, copy log | [00](00-analysis.md), [01](01-decisions.md), [02](02-master-plan.md) | built | (this commit) | n/a | you answer F-D12 and F-D13 |
 | F1 | Grammar, types, keys, events | 02 F1 | built | (this commit) | 8 ported + 28 new | |
-| F2 | Capture, Windows input, kill switch | 02 F2 | todo | | | one real frame; Esc-twice hook |
+| F2 | Capture, Windows input, kill switch | 02 F2 | built | (this commit) | 29 ported + 8 new; `python -m hands.doctor` ran live: 1 frame 1280x720 in ~100 ms warm (565 ms first), hook starts and stops | Esc-twice by hand; dry-run on a real app |
 | F3 | Safety gate + decider | 02 F3 | todo | | | |
 | F4 | Planner loop + session + provider | 02 F4 | todo | | | first real task in Notepad |
 | F5 | Instant commands, open, app notes, tasks | 02 F5 | todo | | | |

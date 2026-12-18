@@ -41,3 +41,4 @@ jsonschema
 opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
 pyyaml
+mss==10.2.0
