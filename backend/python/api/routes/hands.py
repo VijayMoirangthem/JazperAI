@@ -46,6 +46,25 @@ async def runs(limit: int = 20):
     return {"runs": service.runs(limit)}
 
 
+@router.get("/models")
+async def models():
+    """Models you could use to read the screen (providers with a key). 'may_read_images' is a guess from the name; Test proves it."""
+    return {"models": await service.models()}
+
+
+class TestIn(BaseModel):
+    pin: str
+
+
+@router.post("/test-model")
+async def test_model(body: TestIn):
+    """Try one model on a MADE-UP window (no input posted, none of your screen sent): can it read it, click where it means, how fast."""
+    try:
+        return await service.test_model(body.pin.strip())
+    except service.HandsRefused as e:
+        raise HTTPException(409, str(e)) from None
+
+
 @router.put("/settings")
 async def settings(body: SettingsIn):
     try:

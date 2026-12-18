@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import sys
 import threading
 import time
@@ -159,7 +160,8 @@ def status() -> dict:
     s = settings()
     run = _current.snapshot() if _current and not _current.finished else None
     return {"available": ok, "unavailable_reason": why, "settings": public_settings(s), "runs_today": runs_today(), "run": run, "pending": _pending, "last": _last,
-            "ready_to_start": ok and s["enabled"] and bool(s["vision_model"]) and provider_of(s["vision_model"]) in s["consented"]}
+            "ready_to_start": ok and s["enabled"] and bool(s["vision_model"]) and provider_of(s["vision_model"]) in s["consented"],
+            "readiness": readiness()}
 
 
 def current() -> HandsRun | None:
@@ -248,6 +250,87 @@ def runs(limit: int = 20) -> list[dict]:
             row["result"] = "unreadable log"
         out.append(row)
     return out
+
+
+# ---- setup help: what is missing, which models exist, and a measured try-out (nothing is chosen for the founder) ----
+VISION_HINT = re.compile(r"(?i)(vl\b|-vl|vision|gpt-[4-9]|claude|gemini|llama-4|qwen3|kimi|grok|mistral-large|muse|nemotron.*(vl|nano)|pixtral|omni|sol\b|luna|astra|terra)")
+NOT_VISION = re.compile(r"(?i)(whisper|orpheus|guard|safeguard|embed|tts|code\b|-code|coder|allam)")
+
+
+def readiness() -> list[dict]:
+    """The setup checklist for the desktop panel: each item says what is true now and what to do if it is not."""
+    ok, why = available()
+    s = settings()
+    pin, prov = s["vision_model"], provider_of(s["vision_model"])
+    items = [
+        {"id": "windows", "label": "Runs on Windows", "ok": sys.platform == "win32", "fix": "Hands controls the PC the backend runs on; start the backend on Windows."},
+        {"id": "engine", "label": "Safety rules work on this Python", "ok": _engine_ok(), "fix": "Run the backend on Python 3.12 (backend/.venv312, see docs/freefall-adoption/README.md)."},
+        {"id": "enabled", "label": "Switched on", "ok": bool(s["enabled"]), "fix": "Tick 'Allow Jazper to control this PC'."},
+        {"id": "model", "label": "A screen-reading model is chosen", "ok": bool(pin), "fix": "Pick one in the model list below and press Test."},
+        {"id": "consent", "label": "You allowed that provider to see your screen", "ok": bool(prov) and prov in s["consented"], "fix": "Tick the consent line under the model."},
+        {"id": "tested", "label": "The model passed the made-up-window test", "ok": bool(pin) and (last_test(pin) or {}).get("verdict") in ("good", "accurate but slow"),
+         "fix": "Press Test next to the model: it needs a made-up picture only, none of your screen."},
+    ]
+    return [{**i, "detail": why if i["id"] == "engine" and not ok else ""} for i in items]
+
+
+def last_test(pin: str) -> dict | None:
+    try:
+        return json.loads((DIR / "model_tests.json").read_text(encoding="utf-8")).get(pin)
+    except (OSError, ValueError):
+        return None
+
+
+def _save_test(res: dict) -> None:
+    DIR.mkdir(parents=True, exist_ok=True)
+    p = DIR / "model_tests.json"
+    try:
+        d = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        d = {}
+    d[res["pin"]] = {**res, "at": time.time()}
+    p.write_text(json.dumps(d, indent=1), encoding="utf-8")
+
+
+async def models() -> list[dict]:
+    """Every enabled provider with a key and its registered models, with a GUESS (by name) whether it can read pictures. The test is the proof."""
+    from core.llm.registry import _secret
+    from memory.db import aio
+    provs = {r["slug"]: r for r in await aio.fetch("SELECT slug, kind, secret_name, secret_env, local FROM shared.llm_providers WHERE enabled")}
+    out = []
+    for r in await aio.fetch("SELECT provider, model_id FROM shared.llm_models ORDER BY provider, model_id"):
+        p = provs.get(r["provider"])
+        if not p or p["kind"] == "cli" or not (_secret(p) or p["local"]):
+            continue          # no key, or a command-line provider (it cannot take pictures)
+        m = r["model_id"]
+        pin = f"{r['provider']}:{m}"
+        if NOT_VISION.search(m):
+            continue
+        out.append({"pin": pin, "provider": r["provider"], "model": m, "may_read_images": bool(VISION_HINT.search(m)), "free": "free" in m.lower(),
+                    "last_test": last_test(pin)})
+    out.sort(key=lambda x: (not x["may_read_images"], x["free"], x["pin"]))
+    return out
+
+
+_testing = False
+
+
+async def test_model(pin: str) -> dict:
+    """Run the made-up-window try-out for one model (one at a time) and remember the result."""
+    global _testing
+    if ":" not in pin:
+        raise HandsRefused("a model pin looks like provider:model", "bad_pin")
+    if _testing or current() or _pending:
+        raise HandsRefused("A test or task is already running.", "busy")
+    _testing = True
+    try:
+        from . import modeltest
+        res = await modeltest.test_model(pin)
+    finally:
+        _testing = False
+    _save_test(res)
+    await _audit("hands-model-test", {"pin": pin, "verdict": res["verdict"][:100], "seconds_per_turn": res["seconds_per_turn"]})
+    return res
 
 
 # ---- start / stop ----

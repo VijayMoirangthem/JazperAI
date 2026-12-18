@@ -180,3 +180,52 @@ async def test_the_risk_model_may_not_use_an_unconsented_provider(env):
     service.consent("openai")
     await service.start("x", source="desktop")
     await service._pending_task
+
+
+def test_readiness_names_what_is_missing_and_how_to_fix_it(env):
+    ids = {i["id"]: i for i in service.readiness()}
+    assert [k for k, v in ids.items() if not v["ok"]] == ["enabled", "model", "consent", "tested"] and all(v["fix"] for v in ids.values())
+    ready()
+    service._save_test({"pin": "groq:vision-x", "verdict": "good"})
+    assert all(i["ok"] for i in service.readiness())
+    service._save_test({"pin": "groq:vision-x", "verdict": "not good enough: the click went outside the button"})
+    assert not next(i for i in service.readiness() if i["id"] == "tested")["ok"]
+
+
+def test_the_model_trial_judges_where_the_click_landed():
+    from hands import modeltest
+    assert modeltest.judge((1000, 600))["hit"] is True
+    assert modeltest.judge((850, 600))["landed"] == "on Cancel"
+    far = modeltest.judge((100, 100))
+    assert far["hit"] is False and far["miss_px"] > 800
+    assert modeltest.judge(None)["landed"] == "no click"
+
+
+async def test_the_model_trial_runs_the_real_loop_on_a_made_up_window(env):
+    from hands import modeltest
+
+    class Router:
+        async def stream_pinned(self, req):
+            import json
+            assert req.pin == "groq:vision-x"
+            if "Evaluate each question" in req.system:          # the decider (risk check, did-it-finish check)
+                last = req.messages[-1]["content"]
+                last = last[0]["text"] if isinstance(last, list) else last          # a picture may ride along with the question
+                qs = json.loads(last)["questions"]
+                yield json.dumps({"answers": [{"name": q["name"], "type": q["type"], **({"probability": 0.95} if q["type"] == "predicate" else {"score": 0})} for q in qs]})
+                return
+            assert any(isinstance(m["content"], list) for m in req.messages), "the made-up picture must be attached"
+            yield 'click 1060 615\ndone "clicked Save"\n'
+    res = await modeltest.test_model("groq:vision-x", router=Router(), seconds=30)
+    assert res["hit"] is True and res["verdict"] in ("good", "accurate but slow")
+
+
+async def test_only_one_trial_at_a_time_and_a_bad_pin_is_refused(env):
+    with pytest.raises(service.HandsRefused):
+        await service.test_model("nocolon")
+    service._testing = True
+    try:
+        with pytest.raises(service.HandsRefused):
+            await service.test_model("groq:x")
+    finally:
+        service._testing = False

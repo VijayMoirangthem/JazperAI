@@ -1093,6 +1093,10 @@
  ],
  [
   "GET",
+  "/api/hands/models"
+ ],
+ [
+  "GET",
   "/api/hands/runs"
  ],
  [
@@ -2106,6 +2110,10 @@
  [
   "GET",
   "/api/v1/hands/frame"
+ ],
+ [
+  "GET",
+  "/api/v1/hands/models"
  ],
  [
   "GET",
@@ -3557,6 +3565,10 @@
  ],
  [
   "POST",
+  "/api/hands/test-model"
+ ],
+ [
+  "POST",
   "/api/hermes/draft"
  ],
  [
@@ -4386,6 +4398,10 @@
  [
   "POST",
   "/api/v1/hands/stop"
+ ],
+ [
+  "POST",
+  "/api/v1/hands/test-model"
  ],
  [
   "POST",

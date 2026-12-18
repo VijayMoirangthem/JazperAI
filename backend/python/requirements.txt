@@ -44,3 +44,7 @@ pyyaml
 mss==10.2.0
 pillow==13.0.0
 comtypes==1.5.0
+duckduckgo_search==6.2.13
+networkx==3.6.1
+soundfile==0.14.0
+scipy==1.17.1

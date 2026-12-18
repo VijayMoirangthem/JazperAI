@@ -45,7 +45,8 @@ function ping(url) {
 async function ensureBackend() {
   if (await ping(`${API_URL}/health/`)) return;
   if (process.env.JASPER_LAUNCHER) { await waitFor(`${API_URL}/health/`, 300); return; } // Jazper.exe owns the services; just wait for them
-  const py = path.join(ROOT, "backend", ".venv", "Scripts", "python.exe");
+  const py312 = path.join(ROOT, "backend", ".venv312", "Scripts", "python.exe"); // Python 3.12: Jazper Hands needs it
+  const py = require("fs").existsSync(py312) ? py312 : path.join(ROOT, "backend", ".venv", "Scripts", "python.exe");
   backend = spawn(py, ["run_server.py", "--port", new URL(API_URL).port || "8000"], {
     cwd: path.join(ROOT, "backend", "python"), stdio: "ignore", windowsHide: true,
   });

@@ -13,7 +13,10 @@ interface Settings {
   enabled: boolean; vision_model: string; decider_model: string; consented: string[]; phone_start: boolean; daily_cap: number;
   max_turns: number; max_seconds: number; max_actions: number; never_titles: string[]; vision_provider: string;
 }
-interface Status { available: boolean; unavailable_reason: string; settings: Settings; runs_today: number; run: RunInfo | null; pending: RunInfo | null; last: RunInfo | null; ready_to_start: boolean }
+interface Status { available: boolean; unavailable_reason: string; settings: Settings; runs_today: number; run: RunInfo | null; pending: RunInfo | null; last: RunInfo | null; ready_to_start: boolean; readiness: Ready[] }
+interface Ready { id: string; label: string; ok: boolean; fix: string; detail?: string }
+interface TestRes { pin: string; verdict: string; seconds_per_turn: number; landed?: string; hit?: boolean }
+interface ModelRow { pin: string; provider: string; model: string; may_read_images: boolean; free: boolean; last_test: TestRes | null }
 interface PastRun { id: string; when: number; result: string | null; seconds: number | null; commands: number | null; model: string | null }
 
 async function send(method: string, path: string, body?: unknown): Promise<{ ok: boolean; text: string }> {
@@ -28,6 +31,9 @@ export function HandsPanel() {
   const { data: st, refresh } = useApi<Status>(`${base}/status`, { ttl: 1000, poll: 2000 });
   const { data: runs } = useApi<{ runs: PastRun[] }>(`${base}/runs`, { ttl: 5000, poll: 15000 });
   const { data: notes, refresh: refreshNotes } = useApi<{ notes: Record<string, string[]> }>(`${base}/app-notes`, { ttl: 5000, poll: false });
+  const { data: mlist, refresh: refreshModels } = useApi<{ models: ModelRow[] }>(`${base}/models`, { ttl: 30000, poll: false });
+  const [testing, setTesting] = useState("");
+  const [showAll, setShowAll] = useState(false);
   const [msg, setMsg] = useState("");
   const [task, setTask] = useState("");
   const [model, setModel] = useState("");
@@ -53,6 +59,15 @@ export function HandsPanel() {
         <div>While a task you approved runs, Jazper takes pictures of your whole screen and sends them to the cloud model chosen below, then uses the mouse and keyboard. Pictures are never saved. It never captures or types into password managers, banking or payment pages, or Jazper's approval screens. Esc twice, the Stop button, or touching the mouse or keyboard stops it.</div>
       </div>
 
+      {st?.readiness && (
+        <div className="rounded border border-white/10 p-3 text-sm space-y-1">
+          <div className="text-xs uppercase opacity-60">Setup checklist</div>
+          {st.readiness.map((r) => (
+            <div key={r.id} className="flex gap-2"><span>{r.ok ? "✅" : "⬜"}</span><span>{r.label}{!r.ok && <span className="opacity-60"> — {r.detail || r.fix}</span>}</span></div>
+          ))}
+        </div>
+      )}
+
       {st && !st.available && <div className="rounded border border-amber-500/40 p-3 text-sm">{st.unavailable_reason}</div>}
 
       {s && (
@@ -60,13 +75,31 @@ export function HandsPanel() {
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.enabled} onChange={(e) => act(() => send("PUT", "/settings", { enabled: e.target.checked }), e.target.checked ? "On" : "Off")} /> Allow Jazper to control this PC (off by default)</label>
           <label className="flex items-center gap-2"><input type="checkbox" checked={s.phone_start} onChange={(e) => act(() => send("PUT", "/settings", { phone_start: e.target.checked }), "Saved")} /> The phone may ask Jazper to start a task (you still approve it on the phone)</label>
 
-          <div className="space-y-1">
-            <div className="text-xs uppercase opacity-60">Model that reads the screen (provider:model, must understand images)</div>
+          <div className="space-y-2">
+            <div className="text-xs uppercase opacity-60">Model that reads the screen</div>
+            <div className="text-xs opacity-70">Jazper lists the models your keys can reach. <b>Test</b> draws a made-up window (none of your screen) and sends only that picture to the model, then checks where it clicks and how fast. A test makes about 3 calls; paid models cost a few cents.</div>
+            <div className="max-h-56 overflow-auto rounded border border-white/10">
+              {(mlist?.models ?? []).filter((m) => showAll || m.may_read_images).map((m) => {
+                const t = m.last_test;
+                const chosen = s.vision_model === m.pin;
+                return (
+                  <div key={m.pin} className={`flex items-center gap-2 px-2 py-1 text-xs ${chosen ? "bg-white/10" : ""}`}>
+                    <span className="flex-1 font-mono">{m.pin}{m.free ? " (free)" : ""}</span>
+                    {t && <span className={t.verdict.startsWith("good") || t.verdict.startsWith("accurate") ? "text-green-400" : "text-amber-400"}>{t.verdict} · {t.seconds_per_turn}s/turn</span>}
+                    <button className="rounded bg-white/10 px-2 py-0.5 disabled:opacity-40" disabled={!!testing}
+                      onClick={async () => { setTesting(m.pin); setMsg("Testing " + m.pin + " ..."); const r = await send("POST", "/test-model", { pin: m.pin }); setTesting(""); setMsg(r.ok ? "Test finished" : r.text || "Test failed"); await refreshModels(); await refresh(); }}>{testing === m.pin ? "Testing…" : "Test"}</button>
+                    <button className="rounded bg-indigo-600 px-2 py-0.5 disabled:opacity-40" disabled={chosen} onClick={() => act(() => send("PUT", "/settings", { vision_model: m.pin }), "Model chosen")}>{chosen ? "Chosen" : "Use"}</button>
+                  </div>
+                );
+              })}
+              {(mlist?.models ?? []).length === 0 && <div className="p-2 text-xs opacity-60">No provider with a key and models found. Add one in AI Providers.</div>}
+            </div>
+            <label className="flex items-center gap-2 text-xs opacity-70"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Also show models that probably cannot read pictures</label>
+            {s.vision_model && <div className="text-xs opacity-70">Now: <span className="font-mono">{s.vision_model}</span></div>}
             <div className="flex gap-2">
-              <input className="flex-1 rounded bg-white/5 px-2 py-1 font-mono text-xs" placeholder={s.vision_model || "e.g. groq:meta-llama/llama-4-scout-17b-16e-instruct"} value={model} onChange={(e) => setModel(e.target.value)} />
+              <input className="flex-1 rounded bg-white/5 px-2 py-1 font-mono text-xs" placeholder="or type provider:model" value={model} onChange={(e) => setModel(e.target.value)} />
               <button className="rounded bg-white/10 px-3 text-xs" onClick={() => act(() => send("PUT", "/settings", { vision_model: model }), "Model saved")} disabled={!model.includes(":")}>Save</button>
             </div>
-            {s.vision_model && <div className="text-xs opacity-70">Now: <span className="font-mono">{s.vision_model}</span></div>}
           </div>
 
           {s.vision_provider && (

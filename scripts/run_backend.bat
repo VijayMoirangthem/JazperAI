@@ -5,6 +5,7 @@
 title COOS - FastAPI
 set ROOT=%~dp0..\
 set PYTHON=%ROOT%backend\.venv\Scripts\python.exe
+if exist "%ROOT%backend\.venv312\Scripts\python.exe" set PYTHON=%ROOT%backend\.venv312\Scripts\python.exe
 if not exist "%PYTHON%" set PYTHON=C:\Users\vijay\AppData\Local\Programs\Python\Python311\python.exe
 cd /d "%ROOT%backend\python"
 :loop

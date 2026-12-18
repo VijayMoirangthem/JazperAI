@@ -11,6 +11,8 @@ set ROOT=%~dp0
 :: Prefer the project virtual environment (it has every backend dependency; e.g. the Google Workspace connector needs `referencing`).
 :: Fall back to the global Python only if the venv is missing.
 set PYTHON=%ROOT%backend\.venv\Scripts\python.exe
+:: Python 3.12 environment first when it exists: Jazper Hands needs it (3.11.0's regex engine weakens the safety rules).
+if exist "%ROOT%backend\.venv312\Scripts\python.exe" set PYTHON=%ROOT%backend\.venv312\Scripts\python.exe
 if not exist "%PYTHON%" set PYTHON=C:\Users\vijay\AppData\Local\Programs\Python\Python311\python.exe
 set PATH=%PATH%;C:\Program Files\Docker\Docker\resources\bin
 

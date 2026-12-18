@@ -542,7 +542,7 @@ async def run_tool(name: str, args: dict, agent: str) -> str:
         if name == "computer_status":
             st = hands.status()
             run = st["run"] or st["pending"] or st["last"]
-            return _clip({"available": st["available"], "why_not": st["unavailable_reason"], "ready": st["ready_to_start"],
+            return _clip({"available": st["available"], "why_not": st["unavailable_reason"], "ready": st["ready_to_start"], "todo": [f"{i['label']}: {i['fix']}" for i in st["readiness"] if not i["ok"]],
                           "run": run and {k: run.get(k) for k in ("state", "status", "summary", "error", "actions", "turns", "task")}, "recent": (run or {}).get("events", [])[-6:]}, 2000)
         try:
             snap = await hands.start(str(args.get("task", "")), source="chat", requester=agent)

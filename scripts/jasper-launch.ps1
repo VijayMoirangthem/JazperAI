@@ -23,6 +23,8 @@ Log "mode: $mode"
 
 $started = @()
 $py = Join-Path $root 'backend\.venv\Scripts\python.exe'
+$py312 = Join-Path $root 'backend\.venv312\Scripts\python.exe'   # Jazper Hands needs Python 3.12
+if (Test-Path $py312) { $py = $py312 }
 $electron = Join-Path $root 'desktop\node_modules\electron\dist\electron.exe'
 if (-not (Test-Path $electron)) { Log 'electron missing: run npm install in desktop/'; exit 1 }
 
