@@ -72,7 +72,7 @@ async def test_model(pin: str, *, router=None, seconds: float = 90.0) -> dict:
     clicks = [(e.x, e.y) for e in backend.posted if e.kind == "mouse_down" and e.x is not None]
     out = {"pin": pin, "seconds": round(time.perf_counter() - t0, 1), "turns": run.turns, "state": run.state, "error": run.error,
            "seconds_per_turn": round((time.perf_counter() - t0) / max(1, run.turns), 1), **judge(clicks[0] if clicks else None)}
-    if run.error:
+    if run.error and not clicks:      # the made-up window never changes, so a "nothing changed" ending after a click is expected; judge the click itself
         out["verdict"] = "failed: " + run.error[:160]
     elif out["hit"]:
         out["verdict"] = "good" if out["seconds_per_turn"] <= 6 else "accurate but slow"

@@ -26,3 +26,11 @@ Nothing here is `verified` until the LIVE-CHECKLIST rows are ticked.
 | Strict provider on a failing model | error returned ("the chosen model is unavailable" / HTTP 429), never a silent switch to another provider |
 | Backend DB tests with Docker up | 76 passed, 4 failed. The 4 (`test_llm::test_default_router_without_key...`, `test_supervisor::test_directive_endpoint`, `test_bot_registry::test_create_message_disable_flow`, `test_perf_enforcement::...activation_flow`) fail the same way on the commit before Hands (4ee49b8): the opencode CLI provider exits with an error. Not caused by this work |
 
+
+## Free vision models (2026-12-18)
+- Zen API free models: HTTP 429 outside the OpenCode app (all 10). Groq: only qwen/qwen3.8-27b reads pictures (slow, off-target).
+- **Route that works: the OpenCode CLI** (`opencode run -m ... -f picture`), the founder's own opencode login (it also holds OpenRouter and Nvidia keys). `core/llm/cli_engine.py` now passes the newest picture as `-f`, runs one CLI call at a time (opencode's SQLite gives "database is locked" otherwise).
+- Providers: `opencode-cli` (Zen free models, added muse-ember-1.1-free, hy4-flash-free, mimo-v2.6-flash-free) and `opencode-or` (OpenRouter `:free`, e.g. nvidia/nemotron-3.5-super-vl:free).
+- Made-up-window test: muse-ember-1.1-free hit Save, 0 px miss, "accurate but slow" ~28-30 s/turn; hy4-flash-free hit, ~26 s/turn. nemotron-3.5-super-vl (real vision) hit twice early but failed later on upstream outages ("content safety screening unavailable", "endpoint unavailable"). gemma-4-31b:free rate limited.
+- Free = slow (about 15-30 s per model call, several calls per turn). Usable for simple tasks, not "instant".
+- Setup done on the founder's delegation: Hands enabled, vision+decider model `opencode-cli:muse-ember-1.1-free`, screen consent for `opencode-cli` (revocable in the Hands panel). The real-screen run still needs the founder's Tier-3 approval card; not run by me.

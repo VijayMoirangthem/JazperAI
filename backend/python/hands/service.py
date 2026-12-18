@@ -300,8 +300,8 @@ async def models() -> list[dict]:
     out = []
     for r in await aio.fetch("SELECT provider, model_id FROM shared.llm_models ORDER BY provider, model_id"):
         p = provs.get(r["provider"])
-        if not p or p["kind"] == "cli" or not (_secret(p) or p["local"]):
-            continue          # no key, or a command-line provider (it cannot take pictures)
+        if not p or (p["kind"] != "cli" and not (_secret(p) or p["local"])):
+            continue          # no key (a command-line provider uses its own login; it takes the picture as a file)
         m = r["model_id"]
         pin = f"{r['provider']}:{m}"
         if NOT_VISION.search(m):
