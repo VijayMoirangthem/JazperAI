@@ -177,6 +177,7 @@ export default function RootLayout() {
         <Stack.Screen name="digest" />
         <Stack.Screen name="operators" />
         <Stack.Screen name="knowledge-index" />
+        <Stack.Screen name="control-pc" />
         <Stack.Screen name="devices" />
         <Stack.Screen name="features" />
         <Stack.Screen name="feature/[id]" />

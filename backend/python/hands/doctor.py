@@ -13,6 +13,15 @@ def main() -> int:
     from hands.capture.gate import encode_jpeg
 
     ok = True
+    from hands import selftest, service
+    sys_ok = selftest.ok()
+    print(f"python {sys.version.split()[0]}: safety-gate regex self-test {'ok' if sys_ok else 'FAILED'}")
+    if not sys_ok:
+        print("  " + selftest.explain().replace("\n", "\n  "))
+        print("  Hands will refuse to run on this Python. Use Python 3.12 or newer for the backend.")
+    ok = ok and sys_ok
+    st = service.status()
+    print(f"settings: enabled={st['settings']['enabled']} model={st['settings']['vision_model'] or '(none)'} consent={st['settings']['consented'] or '(none)'} ready_to_start={st['ready_to_start']}")
     ensure_dpi_aware()
     displays = list_displays()
     print(f"displays: {len(displays)}")

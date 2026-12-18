@@ -25,6 +25,7 @@ import {
   User, Briefcase as BriefcaseIcon, MessageCircle, Lightbulb, CheckSquare,
   Palette, Building, Bot, Factory, Gauge,
   type LucideIcon,
+  MousePointerClick,
 } from "lucide-react";
 
 
@@ -306,6 +307,7 @@ export const PLUGIN_REGISTRY: PluginMeta[] = [
   { id: "diff_editor",   label: "AI Diff Editor", description: "Streamed AI edits with per-hunk accept/reject", icon: GitCompare, group: "agent_os", system: "jazper" },
   { id: "performance", label: "Performance", description: "Presets, limits, agent on/off and live CPU/RAM", icon: Gauge, group: "agent_os", system: "jazper" },
   { id: "finops", label: "FinOps", description: "Token usage, budgets and forecast", icon: DollarSign, group: "agent_os", system: "jazper" },
+  { id: "hands", label: "Control my PC", description: "Let Jazper use this PC for a task you approve (off by default)", icon: MousePointerClick, group: "agent_os", system: "jazper" },
   { id: "mcp_hub", label: "Tool Hub", description: "MCP connectors and tools", icon: Wrench, group: "agent_os", system: "jazper" },
   { id: "system", label: "System", description: "Health, secrets and backups", icon: ShieldCheck, group: "agent_os", system: "jazper" },
   { id: "org_chart", label: "Org Chart", description: "Live org chart and executive directives", icon: Network, group: "agent_os", system: "jazper" },

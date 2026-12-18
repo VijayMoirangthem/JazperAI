@@ -42,3 +42,4 @@ opentelemetry-sdk
 opentelemetry-exporter-otlp-proto-http
 pyyaml
 mss==10.2.0
+pillow==13.0.0

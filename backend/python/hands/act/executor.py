@@ -48,6 +48,7 @@ class Executor:
         self.killswitch = killswitch or KillSwitch()
         self.live = live
         self.user_event_count: Callable[[], int] | None = None
+        self.opener: Callable[[str], str] | None = None  # open "Name": act/opener.open_target on Windows
         self.held = HeldState()
         # Where the last posted pointer event went, and where the held mouse
         # button went down: release_all lets go there.
@@ -61,8 +62,17 @@ class Executor:
             res.error = "element commands need a client with an element table"
             return res
         if cmd.verb == "open" and self.live:
-            # Opening apps and folders is done by the Freefall app client.
-            res.error = "open needs the Freefall app client"
+            # Freefall's app client opens apps; here (Windows) act/opener.py does it, if this executor was given one.
+            if self.opener is None:
+                res.error = "open needs the Freefall app client"
+                return res
+            try:
+                res.opened_app = await asyncio.to_thread(self.opener, cmd.args.get("target") or cmd.args.get("name") or cmd.args.get("text") or "")
+            except Exception as exc:  # noqa: BLE001 - OpenError carries a message the planner can act on
+                res.error = f"{getattr(exc, 'code', 'open_failed')}: {exc}"
+                return res
+            res.posted_t = self.clock.now()
+            res.injected = True
             return res
         if cmd.verb == "copy" and self.live:
             res.error = "copy needs the Freefall app client"

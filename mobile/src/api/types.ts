@@ -382,3 +382,37 @@ export interface ConnectorsResponse {
   team: ConnectorItem[];
   all: ConnectorItem[];
 }
+
+export interface HandsEvent {
+  t: number;
+  kind: string;
+  text: string;
+}
+
+export interface HandsRunInfo {
+  id?: string;
+  task: string;
+  state: 'starting' | 'running' | 'done' | 'stopped' | 'failed' | 'awaiting_approval' | string;
+  status?: string;
+  summary?: string;
+  error?: string | null;
+  actions?: number;
+  turns?: number;
+  awaiting?: { line: string; reason: string } | null;
+  events?: HandsEvent[];
+}
+
+/** Computer control ("Control my PC"): what the phone may see and do. Turning it on is desktop-only. */
+export interface HandsStatus {
+  available: boolean;
+  unavailable_reason: string;
+  enabled: boolean;
+  phone_start: boolean;
+  ready_to_start: boolean;
+  screen_goes_to: string | null;
+  runs_today: number;
+  daily_cap: number;
+  run: HandsRunInfo | null;
+  pending: HandsRunInfo | null;
+  last: HandsRunInfo | null;
+}

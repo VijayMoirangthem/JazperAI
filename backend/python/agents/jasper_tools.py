@@ -70,6 +70,9 @@ HELP = {
     "improve_bot": "improve_bot {slug} : performance-improvement plan: propose a better prompt, benchmark it, apply only if it scores clearly higher (asks approval)",
     "alerts": "alerts {} : open alerts and recent incidents with their runbook (what is wrong now and how to fix it)",
     "knowledge_search": knowledge_tool.HELP,
+    "computer": "computer {task} : use the founder's Windows PC (mouse, keyboard, apps) to do a task they asked for in this message. Needs their approval on the phone; refused if this request read a web page, mail or file. Returns at once; follow with computer_status",
+    "computer_status": "computer_status {} : is a computer-control task running, what it is doing, how it ended",
+    "computer_stop": "computer_stop {} : stop the running computer-control task now",
     "list_skills": "list_skills {} : the shared skill library (name: when to use)",
     "view_skill": "view_skill {name} : load a skill's step-by-step procedure before doing that kind of task",
     "save_skill": "save_skill {name,description,body} : create or improve a reusable skill (numbered steps, no secrets)",
@@ -77,7 +80,7 @@ HELP = {
 FS = ["fs_roots", "fs_list", "fs_read", "fs_search", "fs_write"]
 LEADS = {"ceo-create-origins", "ceo-baeit", "lead-boardmint", "vp-tech-ops"}
 TOOLS_FOR: dict[str, list[str]] = {
-    "jasper": ["list_org", "find_bot", "remember", "clear_chat", "google", "open_file", "find_file", "list_viewers", "viewer_gaps", "add_viewer", "capability_plan", "gaps", "diagnose", "llm_status", "llm_fix", "system_status", "read_logs", *FS, "ask_bot", "bot_stats", "create_bot", "edit_bot_prompt", "run_chaos", "slo", "list_connections", "suggest_connectors", "alerts", "evaluate_bot", "improve_bot", "hold_meeting", "build_feature", "feature_status", "merge_feature", "list_skills", "view_skill", "save_skill", "knowledge_search"],  # raw MCP tools are deliberately not Jasper's: it delegates (messenger, connector, leads)
+    "jasper": ["list_org", "find_bot", "remember", "clear_chat", "google", "open_file", "find_file", "list_viewers", "viewer_gaps", "add_viewer", "capability_plan", "gaps", "diagnose", "llm_status", "llm_fix", "system_status", "read_logs", *FS, "ask_bot", "bot_stats", "create_bot", "edit_bot_prompt", "run_chaos", "slo", "list_connections", "suggest_connectors", "alerts", "evaluate_bot", "improve_bot", "hold_meeting", "build_feature", "feature_status", "merge_feature", "list_skills", "view_skill", "save_skill", "knowledge_search", "computer", "computer_status", "computer_stop"],  # raw MCP tools are deliberately not Jasper's: it delegates (messenger, connector, leads)
     "connector": ["google", "open_file", "capability_plan", "list_connections", "suggest_connectors", "connect", "test_connection", "find_tool", "use_tool", "list_skills", "view_skill", "save_skill"],
     "messenger": ["find_tool", "use_tool", "list_connections", "ask_bot", "list_skills", "view_skill"],
     "bot-reviewer": ["list_org", "bot_stats", "evaluate_bot", "improve_bot", "alerts", "list_skills", "view_skill"],
@@ -532,6 +535,20 @@ async def run_tool(name: str, args: dict, agent: str) -> str:
         except ValueError as e:
             return f"error: {e}"
         return f"started run {run['id']} for {group} (lead {run['lead']}); it works in the background. Use feature_status {run['id']} to follow it."
+    if name in ("computer", "computer_status", "computer_stop"):
+        from hands import service as hands
+        if name == "computer_stop":
+            return "stopped" if hands.stop("stopped from chat") else "nothing is running"
+        if name == "computer_status":
+            st = hands.status()
+            run = st["run"] or st["pending"] or st["last"]
+            return _clip({"available": st["available"], "why_not": st["unavailable_reason"], "ready": st["ready_to_start"],
+                          "run": run and {k: run.get(k) for k in ("state", "status", "summary", "error", "actions", "turns", "task")}, "recent": (run or {}).get("events", [])[-6:]}, 2000)
+        try:
+            snap = await hands.start(str(args.get("task", "")), source="chat", requester=agent)
+        except hands.HandsRefused as e:
+            return f"blocked: {e}"
+        return "asked: an approval card is waiting on the founder's phone and desktop. It runs only if they approve. Tell them to check, then use computer_status to follow it."
     if name == "feature_status":
         from agents import feature_flow
         r = feature_flow.RUNS.get(str(args.get("id", "")))

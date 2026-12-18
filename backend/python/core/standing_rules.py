@@ -27,7 +27,8 @@ ELIGIBLE = ("email.send_external", "file.share")      # the whole allowlist
 DENY = frozenset({"payment.authorize", "filing.submit", "deploy.production", "secrets.export", "git.merge_main", "linkedin.apply", "mcp.admin",
                   "file.delete", "file.trash", "email.bulk", "email.delete", "drive.trash", "bulk"})
 # gate() actions that must always reach a human, whatever facts a caller passes
-NEVER = frozenset({"payment.authorize", "filing.submit", "deploy.production", "secrets.export", "git.merge_main", "linkedin.apply"})
+NEVER = frozenset({"payment.authorize", "filing.submit", "deploy.production", "secrets.export", "git.merge_main", "linkedin.apply",
+                   "computer.control", "computer.action"})
 DEFAULT_DAYS, MAX_DAYS = 30, 90
 DEFAULT_CAP, MAX_CAP = 5, 20
 MAX_CREATED_PER_DAY = 5

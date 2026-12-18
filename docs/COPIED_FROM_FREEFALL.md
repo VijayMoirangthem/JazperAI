@@ -15,3 +15,5 @@ Source: `Project_References/freefall` (https://github.com/walidboulanouar/freefa
 | 2026-12-18 | safety/{gate,terminal,acting}.py, decide/*, providers/{base,fake}.py, redact.py, tasks/*, brain/{loop,prompt,stream_guard}.py, console.py, telemetry.py, datadir.py, app_notes.py, instant.py, act/{focus,ax}.py | backend/python/hands/ (same paths) | copied; decide/__init__ and providers/__init__ minimal |
 | 2026-12-18 | (ours) provider.py, decider.py, selftest.py, config.py | backend/python/hands/ | router-backed vision provider, cloud decider, regex-engine self-test, key-env list |
 | 2026-12-18 | ~70 Freefall tests + gate parity fixtures | backend/python/tests/test_hands_*.py, hands_fixtures/ | imports renamed; engine-dependent ones skip unless selftest.ok(); server-bound ones dropped |
+| 2026-12-18 | (ours) session.py, service.py, smoke.py, act/opener.py, api/routes/hands.py, mobile control-pc screen, HandsPanel | backend/python/hands/, api/, mobile/, app/ | new code for Jazper: run wrapper, rules, routes, UI. `brain/prompt.py` got a Windows `open` line; `act/executor.py` got an `opener` hook |
+

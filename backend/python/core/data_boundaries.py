@@ -115,6 +115,18 @@ def _knowledge_index(s: dict) -> list[dict]:
                  f"{k.get('documents', 0)} items, {k.get('size_mb', 0)} MB; not encrypted by Jazper (use BitLocker)" if on else "switched off: nothing is copied")]
 
 
+def _hands_screen(s: dict) -> list[dict]:
+    h = s.get("hands")
+    if not h:
+        return []
+    on = bool(h.get("enabled") and h.get("provider") and h.get("consented"))
+    return [flow("hands_screen", "Control my PC: screen pictures", h.get("provider") or "no model chosen",
+                 "a 1280-pixel picture of your whole screen several times a second, but ONLY while a computer-control task you started is running; "
+                 "pictures are never saved; password managers, banking and approval windows are never captured",
+                 "active" if on else "off", "warn" if on else "info", "only during a task you approved (Esc twice or Stop ends it)",
+                 "Settings > Control my PC: switch it off, or withdraw the provider's permission", "off by default; the typed lines and results stay on this PC")]
+
+
 def _push(s: dict) -> list[dict]:
     n = int(s.get("push_tokens", 0))
     return [flow("push", "Phone push notifications", "exp.host (Expo push service)", "a short title (60 characters) and a short body (100 characters) of each notification",
@@ -140,7 +152,7 @@ def _no_telemetry(s: dict) -> list[dict]:
                  "Jazper has no analytics or crash reporting that leaves the PC")]
 
 
-FLOWS: list[Callable[[dict], list[dict]]] = [_chat_models, _speech_to_text, _text_to_speech, _embeddings, _google, _connectors, _knowledge_index, _push, _web_search, _phone_link, _local_stores, _no_telemetry]
+FLOWS: list[Callable[[dict], list[dict]]] = [_chat_models, _speech_to_text, _text_to_speech, _embeddings, _google, _connectors, _knowledge_index, _hands_screen, _push, _web_search, _phone_link, _local_stores, _no_telemetry]
 
 
 def build(snapshot: dict) -> dict:
@@ -209,6 +221,12 @@ async def collect() -> dict:
     except Exception:  # noqa: BLE001
         snap["knowledge"] = None
     try:
+        from hands import service as hsvc
+        hs = hsvc.settings()
+        snap["hands"] = {"enabled": hs["enabled"], "provider": hsvc.provider_of(hs["vision_model"]), "consented": hsvc.provider_of(hs["vision_model"]) in hs["consented"]}
+    except Exception:  # noqa: BLE001
+        snap["hands"] = None
+    try:
         from memory.db import aio
         snap["push_tokens"] = (await aio.fetch("SELECT count(*) AS n FROM shared.devices WHERE NOT revoked AND push_token LIKE 'ExponentPushToken%'"))[0]["n"]
     except Exception:  # noqa: BLE001
@@ -218,7 +236,7 @@ async def collect() -> dict:
         snap["paired_devices"] = (await aio.fetch("SELECT count(*) AS n FROM shared.devices WHERE NOT revoked"))[0]["n"]
     except Exception:  # noqa: BLE001
         snap["paired_devices"] = 0
-    for name in ("logs", "state", "knowledge", "user", "attachments", "backups"):
+    for name in ("logs", "state", "knowledge", "hands", "user", "attachments", "backups"):
         d = STORAGE / name
         if d.exists():
             snap["stores"][name] = _dir_size(d)

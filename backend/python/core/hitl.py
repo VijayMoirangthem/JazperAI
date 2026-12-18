@@ -23,6 +23,7 @@ POLICY: dict[str, int] = {
     # Tier 3 - explicit authorization
     "git.merge_main": 3, "deploy.production": 3, "payment.authorize": 3, "filing.submit": 3,
     "email.send_external": 3, "linkedin.apply": 3, "secrets.export": 3,
+    "computer.control": 3, "computer.action": 3,   # Jazper Hands: start a run on the PC; a line the safety gate wants confirmed
 }
 # who can approve which action classes (placeholders until real counterparts are entered, C-13)
 APPROVER_OVERRIDES = {"filing.submit": ["compliance_officer_placeholder"], "payment.authorize": ["ca_placeholder"]}

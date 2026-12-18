@@ -18,6 +18,7 @@ const CODE: Record<string, () => Promise<unknown>> = {
   mcp_hub: () => import("@/components/panels/McpHubPanel"),
   ai_providers: () => import("@/components/panels/AiProvidersPanel"),
   finops: () => import("@/components/panels/FinOpsPanel"),
+  hands: () => import("@/components/panels/HandsPanel"),
   business: () => import("@/components/panels/BusinessPanel"),
   system: () => import("@/components/panels/SystemPanel"),
 };

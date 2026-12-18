@@ -119,6 +119,8 @@ OUTBOUND = {
     "core/services/telegram_bot.py": "telegram (off by founder decision)",
     "core/services/telegram_service.py": "telegram (off by founder decision)",
     "core/ssrf.py": "the guarded fetch itself",
+    "hands/providers/base.py": "hands_screen (only reads httpx error types to explain a failed model call; it makes no request. Screen pictures go out through core/llm, flow chat:*)",
+    "hands/redact.py": "none (text scrubber: mentions urllib.request URLs it removes; makes no request)",
     "evalset/runner.py": "local API call to the test backend",
     "evalset/judge.py": "chat:* (test prompts and answers only, to the configured cloud model)",
 }

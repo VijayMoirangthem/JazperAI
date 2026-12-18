@@ -15,6 +15,7 @@ const BusinessPanel = lazy(() => import("@/components/panels/BusinessPanel").the
 const DiffEditorPanel = lazy(() => import("@/components/panels/DiffEditorPanel").then((m) => ({ default: m.DiffEditorPanel })));
 const CompanyPanel = lazy(() => import("@/components/panels/CompanyPanel").then((m) => ({ default: m.CompanyPanel })));
 const PerformancePanel = lazy(() => import("@/components/panels/PerformancePanel").then((m) => ({ default: m.PerformancePanel })));
+const HandsPanel = lazy(() => import("@/components/panels/HandsPanel").then((m) => ({ default: m.HandsPanel })));
 const FinOpsPanel = lazy(() => import("@/components/panels/FinOpsPanel").then((m) => ({ default: m.FinOpsPanel })));
 const McpHubPanel = lazy(() => import("@/components/panels/McpHubPanel").then((m) => ({ default: m.McpHubPanel })));
 const SystemPanel = lazy(() => import("@/components/panels/SystemPanel").then((m) => ({ default: m.SystemPanel })));
@@ -274,6 +275,7 @@ export default function Home() {
     mcp_hub: <McpHubPanel />,
     performance: <PerformancePanel />,
     finops: <FinOpsPanel />,
+    hands: <HandsPanel />,
     org_chart: <CompanyPanel />,
     diff_editor:    <DiffEditorPanel />,
     business:       <BusinessPanel />,

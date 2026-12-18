@@ -101,6 +101,10 @@
  ],
  [
   "DELETE",
+  "/api/hands/app-notes"
+ ],
+ [
+  "DELETE",
   "/api/history/{session_id}"
  ],
  [
@@ -378,6 +382,10 @@
  [
   "DELETE",
   "/api/v1/habits/{habit_id}/complete"
+ ],
+ [
+  "DELETE",
+  "/api/v1/hands/app-notes"
  ],
  [
   "DELETE",
@@ -1070,6 +1078,26 @@
  [
   "GET",
   "/api/habits"
+ ],
+ [
+  "GET",
+  "/api/hands/app-notes"
+ ],
+ [
+  "GET",
+  "/api/hands/events"
+ ],
+ [
+  "GET",
+  "/api/hands/frame"
+ ],
+ [
+  "GET",
+  "/api/hands/runs"
+ ],
+ [
+  "GET",
+  "/api/hands/status"
  ],
  [
   "GET",
@@ -2069,6 +2097,26 @@
  ],
  [
   "GET",
+  "/api/v1/hands/app-notes"
+ ],
+ [
+  "GET",
+  "/api/v1/hands/events"
+ ],
+ [
+  "GET",
+  "/api/v1/hands/frame"
+ ],
+ [
+  "GET",
+  "/api/v1/hands/runs"
+ ],
+ [
+  "GET",
+  "/api/v1/hands/status"
+ ],
+ [
+  "GET",
   "/api/v1/history/"
  ],
  [
@@ -2861,6 +2909,14 @@
  ],
  [
   "GET",
+  "/remote/v1/hands"
+ ],
+ [
+  "GET",
+  "/remote/v1/hands/frame"
+ ],
+ [
+  "GET",
   "/remote/v1/index"
  ],
  [
@@ -3486,6 +3542,18 @@
  [
   "POST",
   "/api/habits/{habit_id}/complete"
+ ],
+ [
+  "POST",
+  "/api/hands/app-notes"
+ ],
+ [
+  "POST",
+  "/api/hands/start"
+ ],
+ [
+  "POST",
+  "/api/hands/stop"
  ],
  [
   "POST",
@@ -4309,6 +4377,18 @@
  ],
  [
   "POST",
+  "/api/v1/hands/app-notes"
+ ],
+ [
+  "POST",
+  "/api/v1/hands/start"
+ ],
+ [
+  "POST",
+  "/api/v1/hands/stop"
+ ],
+ [
+  "POST",
   "/api/v1/hermes/draft"
  ],
  [
@@ -5057,6 +5137,14 @@
  ],
  [
   "POST",
+  "/remote/v1/hands/start"
+ ],
+ [
+  "POST",
+  "/remote/v1/hands/stop"
+ ],
+ [
+  "POST",
   "/remote/v1/index/sync"
  ],
  [
@@ -5134,6 +5222,14 @@
  [
   "PUT",
   "/api/finops/prices"
+ ],
+ [
+  "PUT",
+  "/api/hands/consent"
+ ],
+ [
+  "PUT",
+  "/api/hands/settings"
  ],
  [
   "PUT",
@@ -5246,6 +5342,14 @@
  [
   "PUT",
   "/api/v1/finops/prices"
+ ],
+ [
+  "PUT",
+  "/api/v1/hands/consent"
+ ],
+ [
+  "PUT",
+  "/api/v1/hands/settings"
  ],
  [
   "PUT",

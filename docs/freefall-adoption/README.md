@@ -20,3 +20,12 @@ Copy log (file by file): [../COPIED_FROM_FREEFALL.md](../COPIED_FROM_FREEFALL.md
 5. **Off by default.** Nothing sees the screen or presses a key until you switch "Control my PC" on and approve a task.
 6. **You can always stop it**: Esc twice on the PC, a STOP button on the phone, touching the mouse/keyboard pauses it, and the stop does not depend on any model.
 7. **The safety rules are code, not model opinion.** The weakest model Freefall measured deleted a file without asking; our gate must stop that whatever model is planning.
+
+## How to turn it on (it is off until you do)
+1. Run the backend on **Python 3.12** (`python -m hands.doctor` must say the regex self-test is ok; `backend/.venv312` is ready for this, see F-D21).
+2. Desktop app > **Control my PC**: choose the model that reads the screen (`provider:model`, must understand images; F-D12 is your call), tick the consent line for that provider, switch the feature on.
+3. Ask for a task there, in chat ("use my PC to ..."), or on the phone (Settings > Control my PC). Approve the card. Stop: Esc twice, Stop button, or touch the mouse/keyboard.
+4. Check without any model or network: `python -m hands.doctor` (what it can see) and `python -m hands.smoke` (a whole run on the real screen with nothing injected).
+
+## Where things are
+`backend/python/hands/` (copied Freefall core + our `session.py`, `service.py`, `provider.py`, `decider.py`, `selftest.py`, `winfocus.py`, `act/opener.py`), `api/routes/hands.py` (`/api/hands/*`), phone routes in `api/routes/remote.py` (`/remote/v1/hands*`), Jasper tools `computer`, `computer_status`, `computer_stop`, settings in `storage/hands/settings.json`, run logs in `storage/hands/runs/` (typed text, no pictures), phone screen `mobile/app/control-pc.tsx`, desktop panel `app/src/components/panels/HandsPanel.tsx`.

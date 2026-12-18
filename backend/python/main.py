@@ -50,6 +50,7 @@ from api.routes import suggestions as suggestions_route
 from api.routes import automation as automation_route
 from api.routes import knowledge as knowledge_route
 from api.routes import knowledge_index as knowledge_index_route
+from api.routes import hands as hands_route
 from api.routes import cover_letter as cover_letter_route
 from api.routes import contacts as contacts_route
 from api.routes import planner as planner_route
@@ -294,6 +295,11 @@ async def lifespan(app: FastAPI):
     yield
 
     try:
+        from hands import service as _hands
+        _hands.stop_all_for_shutdown()   # never leave a computer-control run (or a held key) behind
+    except Exception:
+        pass
+    try:
         from core.services.telegram_bot import bot as _tb
         await _tb.stop()
     except Exception:
@@ -382,6 +388,7 @@ app.include_router(suggestions_route.router,    prefix="/api/suggestions",    ta
 app.include_router(automation_route.router,     prefix="/api/automation",     tags=["automation"])
 app.include_router(knowledge_route.router,      prefix="/api/knowledge",      tags=["knowledge"])
 app.include_router(knowledge_index_route.router, prefix="/api/index",          tags=["knowledge-index"])
+app.include_router(hands_route.router,           prefix="/api/hands",          tags=["hands"])
 app.include_router(cover_letter_route.router,   prefix="/api/cover-letter",   tags=["cover-letter"])
 app.include_router(contacts_route.router,       prefix="/api/contacts",       tags=["contacts"])
 app.include_router(planner_route.router,        prefix="/api/planner",        tags=["planner"])

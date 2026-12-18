@@ -463,6 +463,44 @@ async def phone_index_wipe(d: dict = Depends(device)):
     from knowledge import service
     return await service.wipe()
 
+# ---- Jazper Hands (computer control) from the phone. The phone can look, start (Tier-3 biometric approval on the phone) and STOP.
+# Switching the feature on, choosing the model and consenting to a provider are desktop-only: a lost phone must not be able to turn this on.
+@router.get("/hands")
+async def phone_hands(d: dict = Depends(device)):
+    from hands import service
+    st = service.status()
+    s = st["settings"]
+    return {"available": st["available"], "unavailable_reason": st["unavailable_reason"], "enabled": s["enabled"], "phone_start": s["phone_start"],
+            "ready_to_start": st["ready_to_start"] and s["phone_start"], "screen_goes_to": s["screen_goes_to"], "runs_today": st["runs_today"], "daily_cap": s["daily_cap"],
+            "run": st["run"], "pending": st["pending"], "last": st["last"]}
+
+
+@router.post("/hands/start")
+async def phone_hands_start(body: dict, d: dict = Depends(device)):
+    from hands import service
+    try:
+        return await service.start(str(body.get("task", "")), source="phone", requester="phone:" + str(d.get("name", ""))[:40])
+    except service.HandsRefused as e:
+        raise HTTPException(409, str(e))
+
+
+@router.post("/hands/stop")
+async def phone_hands_stop(d: dict = Depends(device)):
+    from hands import service
+    return {"stopped": service.stop("stopped from the phone")}
+
+
+@router.get("/hands/frame")
+async def phone_hands_frame(d: dict = Depends(device)):
+    """The newest screen picture while a task runs (so you can see what it sees). Sent only to your paired phone; never stored."""
+    from fastapi.responses import Response
+    from hands import service
+    run = service.current()
+    jpg = run.thumbnail() if run else None
+    if not jpg:
+        raise HTTPException(404, "no picture")
+    return Response(jpg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
 
 @router.get("/features")
 async def phone_features(d: dict = Depends(device)):

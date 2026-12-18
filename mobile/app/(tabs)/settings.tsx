@@ -230,6 +230,12 @@ export default function SettingsScreen() {
               <Text style={styles.rowDesc}>Your day in a minute: calendar, mail, approvals. Read it or have Jasper speak it</Text>
             </View>
           </Pressable>
+          <Pressable onPress={() => router.push('/control-pc' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Control my PC">
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Control my PC</Text>
+              <Text style={styles.rowDesc}>Ask Jasper to use your PC for a task, with your approval. Stop it any time</Text>
+            </View>
+          </Pressable>
           <Pressable onPress={() => router.push('/knowledge-index' as Href)} style={styles.row} accessibilityRole="button" accessibilityLabel="Mail and Drive index">
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>Mail & Drive index</Text>

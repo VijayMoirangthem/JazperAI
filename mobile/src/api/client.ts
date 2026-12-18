@@ -21,6 +21,7 @@ import {
   OperatorItem,
   DigestSettings,
   IndexStatus,
+  HandsStatus,
   StandingRule,
   DiagnosticsResponse,
   PairedDevice,
@@ -358,6 +359,19 @@ export class JasperClient {
 
   async wipeIndex(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ wiped: boolean }> {
     return this.request<{ wiped: boolean }>('/remote/v1/index', { method: 'DELETE' }, true, deviceCredentials);
+  }
+
+  /** Computer control: status, start (the approval card then appears on this phone) and the always-available Stop. */
+  async getHands(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<HandsStatus> {
+    return this.request<HandsStatus>('/remote/v1/hands', {}, true, deviceCredentials);
+  }
+
+  async startHands(task: string, deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<Record<string, unknown>> {
+    return this.request<Record<string, unknown>>('/remote/v1/hands/start', { method: 'POST', body: JSON.stringify({ task }) }, true, deviceCredentials);
+  }
+
+  async stopHands(deviceCredentials: { deviceId: string; deviceSecret: string }): Promise<{ stopped: boolean }> {
+    return this.request<{ stopped: boolean }>('/remote/v1/hands/stop', { method: 'POST' }, true, deviceCredentials);
   }
 
   /** Where data leaves the PC (providers, voice, Google, push...), derived from the PC's live settings. */

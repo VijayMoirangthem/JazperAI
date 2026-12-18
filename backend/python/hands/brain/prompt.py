@@ -285,6 +285,9 @@ def system_prompt(
         prompt = prompt.replace(_MAC_SPOTLIGHT_LINE, _MAC_OPEN_LINES).replace(
             "wait MS ", OPEN_COMMAND_LINE + "wait MS ", 1
         )
+    if app_client and not guide and platform == "windows":
+        # Jazper Hands runs `open` itself (act/opener.py): apps, folders and links without the Start menu.
+        prompt = prompt.replace("wait MS ", OPEN_COMMAND_LINE.replace("(open an app or folder, or switch to an app: open \"Safari\")", "(open an app or folder: open \"Notepad\", open \"Downloads\")").split("copy X Y")[0] + "wait MS ", 1)
     if not draw:
         prompt = prompt.replace(DRAW_SECTION, "")
     if space == "norm1000":
