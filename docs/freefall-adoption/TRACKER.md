@@ -6,7 +6,7 @@ Branch `claude/resource-aware-agents`. Nothing here is merged or deployed. **Not
 | # | Phase | Design | Status | Commit | Tests | Live check still needed |
 |---|---|---|---|---|---|---|
 | F0 | Analysis, plan, decisions, copy log | [00](00-analysis.md), [01](01-decisions.md), [02](02-master-plan.md) | built | (this commit) | n/a | you answer F-D12 and F-D13 |
-| F1 | Grammar, types, keys, events | 02 F1 | todo | | | |
+| F1 | Grammar, types, keys, events | 02 F1 | built | (this commit) | 8 ported + 28 new | |
 | F2 | Capture, Windows input, kill switch | 02 F2 | todo | | | one real frame; Esc-twice hook |
 | F3 | Safety gate + decider | 02 F3 | todo | | | |
 | F4 | Planner loop + session + provider | 02 F4 | todo | | | first real task in Notepad |
