@@ -12,3 +12,17 @@
 | Esc-twice / Stop latency | **not measured live** (kill switch unit-tested; hook starts and stops live) | LIVE-CHECKLIST |
 
 Nothing here is `verified` until the LIVE-CHECKLIST rows are ticked.
+
+## Live checks on this PC, 2026-12-18 (scripted model unless stated; nothing but Notepad scratch tabs and a Tk test window were typed into)
+| Check | Result |
+|---|---|
+| Instant `open Notepad` (no model) on the real PC | worked, ~0.7-1.0 s including the screen grab; goes through the gate and the Windows opener |
+| `type "hello from Jazper Hands"` into Notepad | first try was DENIED ("the focused element is unknown"): the gate asks for any typed space when it cannot see the focus. Fixed by adding a Windows UI Automation focus reader (`act/uia.py`, F-D22). After that: allowed, typed |
+| Typing accuracy | Tk text box: 0 mismatches in 12 x 212 characters, with and without the keyboard monitor, 15 and 30 ms gaps. Windows 11 Notepad: 2 of the first 4 runs turned a capital `H` into the next letter (`Hands` -> `aands`); 0 of the next 4 (15 and 30 ms). Not reproduced, cause not proven. Freefall documents the same Notepad flakiness. The run's own verification and your review of typed text are the safeguard |
+| Esc twice during a `wait` | stopped (`reason='Esc pressed twice'`). A first run took 1.4 s because `wait` was one uninterruptible sleep; now sliced, stop in ~0.2 s |
+| Tier-3 approval through the REAL database | start -> `awaiting_approval`; a Tier-3 `computer.control` card was written to `shared.hitl_requests`; approving it ran the task; audit rows `hands-start` / `hands-end` written |
+| `/api/hands/*` through the real app | all routes behave (refusals in order: off, bad model pin, no consent); the remote guard answers 403 to any non-local request and `/remote/v1/hands*` needs a device token (401 without) |
+| Real cloud model, SYNTHETIC picture only (no screen of yours was sent) | Groq `qwen/qwen3.8-27b` reads images (it read the text on a button) but took ~16 s per planning turn, clicked at the wrong place on a mock window (it missed the Save button by ~270 px vertically), and then hit the free-tier rate limit. **Not good enough as the planner.** Groq has no other vision model on this account (11 models listed). `opencode:nemotron-3.5-super-vl-free` answered 429 (free limit). Faster/stronger options are paid (e.g. `gpt-6-luna`): your decision (F-D12) |
+| Strict provider on a failing model | error returned ("the chosen model is unavailable" / HTTP 429), never a silent switch to another provider |
+| Backend DB tests with Docker up | 76 passed, 4 failed. The 4 (`test_llm::test_default_router_without_key...`, `test_supervisor::test_directive_endpoint`, `test_bot_registry::test_create_message_disable_flow`, `test_perf_enforcement::...activation_flow`) fail the same way on the commit before Hands (4ee49b8): the opencode CLI provider exits with an error. Not caused by this work |
+

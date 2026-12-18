@@ -44,7 +44,7 @@ def env(tmp_path, monkeypatch):
     def make(task, s, confirm):
         return HandsRun(task, provider=FakeProvider(script='click 50 50\ndone "ok"\n'), decider=FakeDecider({"step_done": 0.95}), capture_backend=Screen(),
                         display=DisplayGeometry(1, 0, 0, 200, 120, scale=1), input_backend=DryRunBackend(), confirm=confirm, runs_dir=tmp_path / "runs",
-                        limits=Limits(max_seconds=20), live=True, monitor=False, foreground=lambda: winfocus.Foreground("Notepad", "notepad.exe"))
+                        limits=Limits(max_seconds=20), live=True, monitor=False, use_uia=False, foreground=lambda: winfocus.Foreground("Notepad", "notepad.exe"))
 
     monkeypatch.setattr(service, "_approve", approve)
     monkeypatch.setattr(service, "_audit", audit)

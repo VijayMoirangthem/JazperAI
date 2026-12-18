@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from . import instant, winfocus
-from .act import opener
+from .act import opener, uia
 from .act.executor import ExecResult, Executor
 from .brain import Brain, BrainConfig
 from .capture.capturer import Capturer
@@ -47,6 +47,13 @@ class HandsBrain(Brain):
     """The copied loop, told which Windows app is in front so the founder's per-app notes (hands/app_notes.py) reach the model."""
 
     foreground = staticmethod(winfocus.foreground)
+    focus_reader = None          # act/uia.FocusReader while a live run is going
+    FOCUS_LAG_S = 0.3            # a focus reading counts once it is this much newer than the last line that moved focus
+
+    def client_focus(self):
+        """The element with keyboard focus (Windows UI Automation), or None when unknown or possibly out of date: the gate then asks."""
+        r = self.focus_reader
+        return r.newest(after=self._focus_moved_t + self.FOCUS_LAG_S) if r else None
 
     def notes_app(self) -> str | None:
         proc = (self.foreground().process or "").lower().removesuffix(".exe")
@@ -103,6 +110,7 @@ class HandsRun:
         platform: str = "windows",
         front_app=None,
         app_notes=None,
+        use_uia: bool = True,
     ):
         self.task = task
         self.limits = limits or Limits()
@@ -123,6 +131,8 @@ class HandsRun:
         self._capture_backend, self._display, self._input_backend = capture_backend, display, input_backend
         self._confirm, self._runs_dir, self._tasks_db = confirm, runs_dir, tasks_db
         self._monitor_on = monitor
+        self._use_uia = use_uia
+        self.focus_reader = None
         self._platform, self._front_app, self._app_notes = platform, front_app, app_notes
         self.clock = SessionClock()
         self.killswitch = KillSwitch()
@@ -254,6 +264,9 @@ class HandsRun:
                     raise RuntimeError(f"the keyboard/mouse watcher could not start ({self._input_monitor.error}); Hands will not act without the Esc-twice stop")
             if self.live:
                 executor.opener = opener.open_target
+                if self._use_uia:
+                    self.focus_reader = uia.FocusReader().start()
+                    self.brain.focus_reader = self.focus_reader
             self.capturer.start()
             self.state = "running"
             self._emit("start", "started")
@@ -326,7 +339,7 @@ class HandsRun:
                 self.brain.executor.release_all()
         except Exception:  # noqa: BLE001
             pass
-        for stop in (getattr(self.capturer, "stop", None), getattr(self._input_monitor, "stop", None)):
+        for stop in (getattr(self.capturer, "stop", None), getattr(self._input_monitor, "stop", None), getattr(self.focus_reader, "stop", None)):
             try:
                 if stop:
                     stop()

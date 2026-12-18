@@ -29,7 +29,7 @@ OK_WINDOW = lambda: winfocus.Foreground(title="Notepad", process="notepad.exe") 
 def make(script, tmp_path, *, confirm=None, foreground=OK_WINDOW, limits=None, decider=None):
     return HandsRun("write hello", provider=FakeProvider(script=script), decider=decider or FakeDecider({"step_done": 0.95}),
                     capture_backend=FakeScreen(), display=DISPLAY, input_backend=DryRunBackend(), confirm=confirm, runs_dir=tmp_path / "runs",
-                    limits=limits or Limits(max_seconds=20), live=True, monitor=False, foreground=foreground)
+                    limits=limits or Limits(max_seconds=20), live=True, monitor=False, use_uia=False, foreground=foreground)
 
 
 @pytest.mark.asyncio
@@ -120,3 +120,29 @@ async def test_app_notes_follow_the_front_app(tmp_path):
     assert run.state == "done"
     msgs = run._provider.calls[0]
     assert "always save with ctrl+s" in str(msgs)
+
+
+def test_uia_roles_match_what_the_gate_knows():
+    from hands.act import uia
+    from hands.safety import gate
+    assert uia.describe(50004, "Search  box", False) == {"role": "field", "title": "Search box"}
+    assert uia.describe(50030, "Text editor", False)["role"] == "document"
+    assert uia.describe(50004, "Password", True)["role"] == "password field"       # never a role the gate treats as plain text
+    assert uia.describe(1, "x", False) is None
+    assert {"field", "document", "combobox"} <= set(gate.TEXT_INPUT_ROLES)
+
+
+def test_the_brain_trusts_a_focus_reading_only_if_newer_than_the_last_focus_move():
+    import time
+
+    from hands.act.uia import FocusReader
+    from hands.session import HandsBrain
+    r = FocusReader()
+    r.element, r.read_at = {"role": "field", "title": "Name"}, time.monotonic()
+    b = HandsBrain.__new__(HandsBrain)
+    b.focus_reader, b._focus_moved_t = r, 0.0
+    assert b.client_focus() is None or b.client_focus()["role"] == "field"
+    b._focus_moved_t = time.monotonic() + 5            # a line moved focus after the reading: the reading is old
+    assert b.client_focus() is None
+    b.focus_reader = None
+    assert b.client_focus() is None

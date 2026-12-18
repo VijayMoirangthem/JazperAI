@@ -5,9 +5,9 @@ Freefall has a vendor adapter per provider; we do not need them. This class has 
 """
 from __future__ import annotations
 
-import time
 from typing import AsyncIterator, Sequence
 
+from .commands import model_space
 from .providers.base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 
 
@@ -32,6 +32,8 @@ class RouterProvider:
         if strict and (not pin or ":" not in pin):
             raise ValueError("a strict provider needs provider:model")
         self.name = f"router:{pin or tier}"
+        # The grid the model points on (pixels, or a 0-1000 grid for Qwen3 and Gemini families): the loop converts to the frame's pixels.
+        self.coordinate_space = model_space((pin or "").partition(":")[2])
         self.timing = StreamTiming()
         self.usage = None
 

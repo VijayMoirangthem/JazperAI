@@ -25,4 +25,7 @@ Status: **decided** (made on evidence, reversible) or **OPEN** (needs your answe
 | F-D19 | **Never act on a never-capture window**: if a password manager, banking/payment page, approval screen or a title word you add is in front, no turn is planned (the run waits up to 30 s) and any input is refused and stops the run | Whole-screen capture leaves the PC |
 | F-D20 | **Instant commands run with no model** ("open Notepad", "scroll down", "press ctrl+s") through the same gate and executor | Speed first: most small requests then take well under a second |
 | F-D21 | **A second venv on Python 3.12** was created at `backend/.venv312` (ignored by git) and is not used until you switch `start.bat`/run commands to it; the existing `.venv` is untouched | F-D15 without risking the running server |
+| F-D22 | **Focus reader (Windows UI Automation, `comtypes`)**: the gate cannot tell a text box from a Send button, so every typed space or Return asked. A thread reads the focused element ~8 times a second; the loop trusts a reading only if it is newer than the last line that moved focus. Unknown focus still asks. Return in a text box still asks (it may send) | Live test: the first typed sentence was denied without it |
+| F-D23 | **Stop is fast**: `wait` is sliced in 50 ms steps so Esc twice / Stop ends it in ~0.2 s | Live test showed a 1.4 s lag |
+| F-D24 | **Groq `qwen/qwen3.8-27b` is not recommended as the planner** (16 s per turn, wrong click positions on a mock screen, free rate limit). Still your decision (F-D12) | Measured with a synthetic picture only |
 

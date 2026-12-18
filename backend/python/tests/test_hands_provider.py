@@ -3,7 +3,6 @@ import asyncio
 import json
 
 import pytest
-
 from core.llm.types import ProviderError as LLMError
 from core.llm.types import Usage
 from hands.commands import parse_line
@@ -122,3 +121,10 @@ async def test_the_registry_refuses_an_unknown_pinned_provider(monkeypatch):
     with pytest.raises(LookupError):
         async for _ in router.stream_pinned(LLMRequest(messages=[{"role": "user", "content": "x"}], pin="ghost:m")):
             pass
+
+
+def test_the_coordinate_grid_follows_the_model_family():
+    assert RouterProvider(pin="groq:qwen/qwen3.8-27b").coordinate_space == "norm1000"
+    assert RouterProvider(pin="google:gemini-3-flash").coordinate_space == "norm1000"
+    assert RouterProvider(pin="openai:gpt-6-luna").coordinate_space == "pixels"
+    assert RouterProvider().coordinate_space == "pixels"
