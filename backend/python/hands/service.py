@@ -378,7 +378,7 @@ async def start(task: str, *, source: str = "desktop", requester: str = "founder
 async def _approve_and_run(t: str, s: dict, source: str, requester: str) -> None:
     global _current, _last, _pending
     try:
-        ok = await _approve(ACTION_START, f"Let Jazper use your PC (via {provider_of(s['vision_model'])}): {redact(t)[:300]}", requester, 120.0)
+        ok = await _approve(ACTION_START, f"Let Jazper use your PC (via {provider_of(s['vision_model'])}): {redact(t)[:300]}", requester, 300.0)
         if not ok:
             await _audit("hands-start-denied", {"source": source, "task_chars": len(t)})
             _last = {"state": "stopped", "status": "not_approved", "summary": "You did not approve it (or the approval timed out).", "task": t[:300]}
