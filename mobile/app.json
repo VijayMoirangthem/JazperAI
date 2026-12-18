@@ -41,7 +41,8 @@
       "expo-audio",
       "expo-notifications",
       "./plugins/withLocalhostCleartext",
-      "./plugins/withBackgroundListener"
+      "./plugins/withBackgroundListener",
+      "./plugins/withKeepRules"
     ],
     "experiments": {
       "typedRoutes": true
