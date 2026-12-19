@@ -273,14 +273,14 @@ class HandsRun:
             self._emit("start", "started")
             req = tasks.add(self.task, activate=True)
             self.brain.note_task_id = req.id
+            result = await self._recipe() if self.live else None
             intent = None
-            try:
-                intent = instant.match(self.task, platform=self._platform, app=self._foreground().process or None)
-            except Exception:  # noqa: BLE001 - a matcher problem means "ask the model"
-                intent = None
-            result = await self._instant(intent) if intent else None
-            if result is None and self.live:
-                result = await self._recipe()
+            if result is None:
+                try:
+                    intent = instant.match(self.task, platform=self._platform, app=self._foreground().process or None)
+                except Exception:  # noqa: BLE001 - a matcher problem means "ask the model"
+                    intent = None
+                result = await self._instant(intent) if intent else None
             if result is None and self.live:
                 await self._open_first()
             if result is None:

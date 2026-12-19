@@ -71,6 +71,7 @@ async def _pc(text: str) -> AsyncIterator[Event]:
     import time
     from hands import service as hands
     yield _tool("computer", "Asking to use your PC", "running")
+    before = dict(hands.status().get("last") or {})
     try:
         await hands.start(text, source="chat", requester="jasper")
     except hands.HandsRefused as e:
@@ -113,7 +114,7 @@ async def _pc(text: str) -> AsyncIterator[Event]:
                 if k in ("blocked", "instant", "confirm", "confirm_result") or (k == "log" and not tx.startswith("turn ")):
                     yield {"delta": f"\n- {tx}"}
             seen = len(run.get("events") or [])
-        elif not pend:
+        elif not pend and last and dict(last) != before:   # the run is over and its result has been recorded (not the previous task's)
             yield {"delta": "\n\n" + _hands_line(None, last)}
             return
         if run and run.get("state") not in ("starting", "running"):
