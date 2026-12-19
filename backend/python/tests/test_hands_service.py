@@ -229,3 +229,16 @@ async def test_only_one_trial_at_a_time_and_a_bad_pin_is_refused(env):
             await service.test_model("groq:x")
     finally:
         service._testing = False
+
+
+def _target(text):
+    f = __import__("agents.fastpaths", fromlist=["x"]).match("jasper", text)
+    return f().ag_code.co_name if f else None
+
+
+def test_chat_fastpath_routes_pc_requests_without_the_model():
+    for t in ("open chrome , and then book my show and then search for avengers dooms day", "open Notepad", "write hello in notepad on my pc"):
+        assert _target(t) == "_pc"
+    assert _target("stop the pc task") == "_pc_stop"
+    for t in ("show me the latest drive files", "search my email for avengers", "what is chrome"):
+        assert _target(t) != "_pc"

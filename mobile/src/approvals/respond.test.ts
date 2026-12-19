@@ -83,14 +83,16 @@ describe('respondToApproval', () => {
     expect(sent).toEqual([{ approve: false }]);
   });
 
-  it('stops when the phone has no biometrics enrolled', async () => {
+  it('approves with the device secret when the phone has no biometrics enrolled', async () => {
     const { deps, order, sent } = makeDeps({ biometrics: false });
 
     const outcome = await respondToApproval(makeRequest(3), true, deps);
 
-    expect(outcome).toBe('no-biometrics');
-    expect(order).toEqual(['biometrics']);
-    expect(sent).toHaveLength(0);
+    expect(outcome).toBe('approved');
+    expect(order).not.toContain('authenticate');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ approve: true });
+    expect((sent[0] as { confirm?: string }).confirm).toBeTruthy();
   });
 
   it('stops when the biometric prompt is cancelled', async () => {

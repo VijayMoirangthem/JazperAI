@@ -22,12 +22,12 @@ export async function respondToApproval(
   }
 
   if (needsBiometricConfirmation(request.tier, approve)) {
-    if (!(await deps.hasBiometrics())) {
-      return 'no-biometrics';
-    }
-    const authenticated = await deps.authenticate();
-    if (!authenticated) {
-      return 'cancelled';
+    // A phone with no fingerprint/face/lock set up has nothing to scan: the device secret (this paired phone) is the confirmation.
+    if (await deps.hasBiometrics()) {
+      const authenticated = await deps.authenticate();
+      if (!authenticated) {
+        return 'cancelled';
+      }
     }
     const confirm = await deps.getDeviceSecret();
     if (!confirm) {

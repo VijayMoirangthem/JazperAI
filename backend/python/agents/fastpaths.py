@@ -40,6 +40,34 @@ class _FileName:
 FILE_NAME = _FileName()
 
 
+PC_APP = r"(chrome|google chrome|edge|firefox|browser|notepad|calculator|paint|word|excel|powerpoint|vs ?code|spotify|file explorer|explorer|terminal|settings|whatsapp|youtube)"
+PC_TASK = re.compile(rf"^\s*(?:please\s+|can you\s+|could you\s+|jasper[, ]+)*(?:open|launch|start|run|go to|search|type|write|click|play)\b.*\b{PC_APP}\b|\b(on|in|using) (my|the) (pc|computer|laptop|desktop)\b|\b(control|use) my (pc|computer|laptop)\b|\b(my|the) (pc|computer|laptop) (screen|and)\b", re.I)
+PC_STOP = re.compile(r"^\s*(stop|cancel|abort)\b.*\b(pc|computer|control|task|it)\b", re.I)
+
+
+async def _pc(text: str) -> AsyncIterator[Event]:
+    """Control the founder's PC: the real Hands service decides (settings, consent, approval); the chat model is not involved."""
+    from hands import service as hands
+    yield _tool("computer", "Asking to use your PC", "running")
+    try:
+        snap = await hands.start(text, source="chat", requester="jasper")
+    except hands.HandsRefused as e:
+        yield _tool("computer", "Asking to use your PC", "error", str(e)[:200])
+        yield {"delta": f"I can't do that yet: {e}"}
+        return
+    except Exception as e:  # noqa: BLE001
+        yield _tool("computer", "Asking to use your PC", "error", str(e)[:120])
+        yield {"delta": "Controlling the PC failed to start. Check the Control my PC page."}
+        return
+    yield _tool("computer", "Asking to use your PC", "ok", "waiting for your approval")
+    yield {"delta": "Approval needed: open Approvals on your phone (or desktop) and approve it. I'll start as soon as you do. Esc twice on the PC, or Stop, ends it at any time."}
+
+
+async def _pc_stop(_: str) -> AsyncIterator[Event]:
+    from hands import service as hands
+    yield {"delta": "Stopped." if hands.stop("stopped from chat") else "Nothing is running on your PC."}
+
+
 def _n(text: str, default: int = 10) -> int:
     m = re.search(r"\b(\d{1,2})\b", text)
     return max(1, min(int(m.group(1)), 30)) if m else default
@@ -334,6 +362,10 @@ def match(slug: str, text: str, history=None, attachments=None):
     t = text.strip()
     if len(t) > 400:
         return None
+    if PC_STOP.search(t):
+        return lambda: _pc_stop(t)
+    if PC_TASK.search(t) and not re.search(r"\b(e-?mails?|gmail|drive|doc(ument)?s?|sheets?|files?)\b", t, re.I):
+        return lambda: _pc(t)
     try:  # content questions about mail/Drive: answered from the local index when it is on, fresh and has hits; live state questions are untouched
         from knowledge import fast as _kfast
         k = _kfast.match(t)
