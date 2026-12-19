@@ -10,6 +10,8 @@ import { LinkKind, extractLinks, linkKind, linkTitle, toolSummary } from '@/util
 import { domainOf } from '@/utils/format';
 import { MarkdownLite } from './MarkdownLite';
 import { theme } from '@/theme/tokens';
+import { ApprovalCard } from '@/components/approvals/ApprovalCard';
+import { useApprovals } from '@/store/approvals';
 
 // Separator & divider ------------------------------------------------------------------------------------
 export const SeparatorRow = React.memo(function SeparatorRow({ label }: { label: string }) {
@@ -101,9 +103,42 @@ export const ToolsRow = React.memo(function ToolsRow({ messages, defaultOpen = f
 });
 
 // Cards ---------------------------------------------------------------------------------------------------
+/** A Tier-3 approval (e.g. "let Jasper use your PC") shown right in the chat: items[0] = { name: request id, why: summary, status: tier }. */
+function ChatApproval({ payload }: { payload: NonNullable<ReturnType<typeof getUiPayload>> }) {
+  const item = payload.items[0];
+  const responding = useApprovals((s) => !!s.responding[item?.name ?? '']);
+  const respond = useApprovals((s) => s.respond);
+  const error = useApprovals((s) => s.error);
+  const [answer, setAnswer] = useState<'approved' | 'denied' | null>(null);
+  if (!item) return null;
+  const request = { request_id: item.name, tier: Number(item.status) || 3, action: payload.connector, summary: item.why, requester: 'jasper', created_at: new Date().toISOString() };
+  if (answer) {
+    return (
+      <View style={styles.cardWrap}>
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>{answer === 'approved' ? 'Approved' : 'Denied'}</Text>
+          <Text style={styles.cardSub}>{item.why}</Text>
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View style={styles.cardWrap}>
+      <ApprovalCard
+        request={request as never}
+        responding={responding}
+        onApprove={async () => { await respond(request as never, true, false); if (!useApprovals.getState().error) setAnswer('approved'); }}
+        onDeny={async () => { await respond(request as never, false, false); setAnswer('denied'); }}
+      />
+      {error ? <Text style={styles.cardSub}>{error}</Text> : null}
+    </View>
+  );
+}
+
 export const CardRow = React.memo(function CardRow({ message }: { message: Message }) {
   const payload = getUiPayload(message);
   if (!payload) return null;
+  if (payload.kind === 'approval') return <ChatApproval payload={payload} />;
   const suggestions = payload.kind === 'suggestions';
   const googleSignIn = payload.kind === 'oauth';  // Google login expired: Jasper opens the sign-in page on the PC
   return (

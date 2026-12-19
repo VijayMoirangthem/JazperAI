@@ -10,7 +10,7 @@ export interface ToolPayload {
 }
 
 export interface UiPayload {
-  kind: 'credentials' | 'oauth' | 'suggestions';
+  kind: 'credentials' | 'oauth' | 'suggestions' | 'approval';
   connector: string;
   items: { name: string; why: string; status: string }[];
 }

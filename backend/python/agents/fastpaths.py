@@ -42,15 +42,37 @@ FILE_NAME = _FileName()
 
 PC_APP = r"(chrome|google chrome|edge|firefox|browser|notepad|calculator|paint|word|excel|powerpoint|vs ?code|spotify|file explorer|explorer|terminal|settings|whatsapp|youtube)"
 PC_TASK = re.compile(rf"^\s*(?:please\s+|can you\s+|could you\s+|jasper[, ]+)*(?:open|launch|start|run|go to|search|type|write|click|play)\b.*\b{PC_APP}\b|\b(on|in|using) (my|the) (pc|computer|laptop|desktop)\b|\b(control|use) my (pc|computer|laptop)\b|\b(my|the) (pc|computer|laptop) (screen|and)\b", re.I)
+PC_STATUS = re.compile(r"^\s*(status|what happened|what'?s happening|did it (work|finish|open|run)|is it (done|working|running)|done\??|any (progress|update)|progress)\b", re.I)
 PC_STOP = re.compile(r"^\s*(stop|cancel|abort)\b.*\b(pc|computer|control|task|it)\b", re.I)
 
 
+def _hands_line(run: dict | None, last: dict | None) -> str:
+    """One truthful sentence about the Hands task, from the real service state (never from a model)."""
+    r = run or last
+    if not r:
+        return "No PC task has run yet."
+    state, status, summary = r.get("state"), r.get("status"), (r.get("summary") or "").strip()
+    task = (r.get("task") or "")[:80]
+    if state in ("starting", "running"):
+        n = r.get("actions") or 0
+        return f"Working on '{task}': {r.get('turns') or 0} look(s) at the screen, {n} action(s) so far."
+    if status == "done":
+        return f"Finished '{task}'. {summary}".strip()
+    if status == "unverified":
+        return f"I tried '{task}' but could not confirm on the screen that it worked, so please check your PC. {summary}".strip()
+    if status == "not_approved":
+        return f"Not started: it was not approved in time. {summary}".strip()
+    return f"It did not finish '{task}' ({status or state}). {summary or (r.get('error') or '')}".strip()
+
+
 async def _pc(text: str) -> AsyncIterator[Event]:
-    """Control the founder's PC: the real Hands service decides (settings, consent, approval); the chat model is not involved."""
+    """Control the founder's PC. The real Hands service decides (settings, consent, approval); the chat model is not involved.
+    The approval card and every step are shown right here in the chat, and the ending is the service's real result."""
+    import time
     from hands import service as hands
     yield _tool("computer", "Asking to use your PC", "running")
     try:
-        snap = await hands.start(text, source="chat", requester="jasper")
+        await hands.start(text, source="chat", requester="jasper")
     except hands.HandsRefused as e:
         yield _tool("computer", "Asking to use your PC", "error", str(e)[:200])
         yield {"delta": f"I can't do that yet: {e}"}
@@ -60,7 +82,62 @@ async def _pc(text: str) -> AsyncIterator[Event]:
         yield {"delta": "Controlling the PC failed to start. Check the Control my PC page."}
         return
     yield _tool("computer", "Asking to use your PC", "ok", "waiting for your approval")
-    yield {"delta": "Approval needed: open Approvals on your phone (or desktop) and approve it. I'll start as soon as you do. Esc twice on the PC, or Stop, ends it at any time."}
+    rid, summary = None, ""
+    for _ in range(10):  # the approval row is written a moment after start returns
+        try:
+            from memory.db import aio
+            rows = await aio.fetch("SELECT request_id::text AS rid, summary FROM shared.hitl_requests WHERE action='computer.control' AND status='pending' ORDER BY created_at DESC LIMIT 1")
+            if rows:
+                rid, summary = rows[0]["rid"], rows[0]["summary"]
+                break
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(0.3)
+    if rid:
+        yield {"ui": {"kind": "approval", "connector": "computer.control", "items": [{"name": rid, "why": summary, "status": "3"}]}}
+        yield {"delta": "Approve it above to let me start (Esc twice on the PC, or Stop, ends it at any time)."}
+    seen, announced, deadline = 0, False, time.time() + 600
+    while time.time() < deadline:
+        await asyncio.sleep(1.5)
+        st = hands.status()
+        run, pend, last = st.get("run"), st.get("pending"), st.get("last")
+        if run:
+            if not announced:
+                announced = True
+                yield {"delta": "\n\nApproved. Working on your PC now."}
+            for ev in (run.get("events") or [])[seen:]:
+                k, tx = ev.get("kind"), ev.get("text", "")
+                if k in ("blocked", "instant", "confirm", "confirm_result") or (k == "log" and not tx.startswith("turn ")):
+                    yield {"delta": f"\n- {tx}"}
+            seen = len(run.get("events") or [])
+        elif not pend:
+            yield {"delta": "\n\n" + _hands_line(None, last)}
+            return
+        if run and run.get("state") not in ("starting", "running"):
+            yield {"delta": "\n\n" + _hands_line(run, last)}
+            return
+    yield {"delta": "\n\nStill going. Ask me for the status any time."}
+
+
+async def _pc_status(_: str) -> AsyncIterator[Event]:
+    from hands import service as hands
+    st = hands.status()
+    if st.get("pending"):
+        yield {"delta": f"Waiting for your approval: '{st['pending'].get('task', '')[:80]}'. Approve it in the card above (or the Approvals tab)."}
+        return
+    yield {"delta": _hands_line(st.get("run"), st.get("last"))}
+
+
+def _pc_recent() -> bool:
+    """True when a PC task is pending/running or ended in the last 15 minutes: only then does 'status?' mean the PC task."""
+    import time
+    try:
+        from hands import service as hands
+        st = hands.status()
+        r = st.get("run") or st.get("pending") or st.get("last") or {}
+        return bool(st.get("run") or st.get("pending") or (r.get("ended") and time.time() - r["ended"] < 900))
+    except Exception:  # noqa: BLE001
+        return False
 
 
 async def _pc_stop(_: str) -> AsyncIterator[Event]:
@@ -364,6 +441,8 @@ def match(slug: str, text: str, history=None, attachments=None):
         return None
     if PC_STOP.search(t):
         return lambda: _pc_stop(t)
+    if PC_STATUS.search(t) and _pc_recent():
+        return lambda: _pc_status(t)
     if PC_TASK.search(t) and not re.search(r"\b(e-?mails?|gmail|drive|doc(ument)?s?|sheets?|files?)\b", t, re.I):
         return lambda: _pc(t)
     try:  # content questions about mail/Drive: answered from the local index when it is on, fresh and has hits; live state questions are untouched

@@ -351,7 +351,7 @@ export type ChatEvent =
   | { t: 'speaker'; slug: string }
   | { t: 'delta'; slug: string; text: string }
   | { t: 'tool'; slug: string; name: string; label: string; status: 'running' | 'ok' | 'error'; result?: unknown; untrusted?: boolean }
-  | { t: 'ui'; slug: string; kind: 'credentials' | 'oauth' | 'suggestions'; connector: string; items?: { name: string; why: string; status: string }[] }
+  | { t: 'ui'; slug: string; kind: 'credentials' | 'oauth' | 'suggestions' | 'approval'; connector: string; items?: { name: string; why: string; status: string }[] }
   | { t: 'phase'; text: string }
   | { t: 'route'; slugs: string[]; source: string; confidence: number }
   | { t: 'done'; slug: string; usage: Record<string, unknown> }

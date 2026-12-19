@@ -242,3 +242,12 @@ def test_chat_fastpath_routes_pc_requests_without_the_model():
     assert _target("stop the pc task") == "_pc_stop"
     for t in ("show me the latest drive files", "search my email for avengers", "what is chrome"):
         assert _target(t) != "_pc"
+
+
+def test_pc_status_line_is_truthful():
+    from agents.fastpaths import _hands_line
+    assert "No PC task" in _hands_line(None, None)
+    assert "not approved" in _hands_line(None, {"status": "not_approved", "summary": "You did not approve it.", "task": "x"}).lower() or "not started" in _hands_line(None, {"status": "not_approved", "summary": "s", "task": "x"}).lower()
+    assert "could not confirm" in _hands_line(None, {"status": "unverified", "summary": "", "task": "x"})
+    assert _hands_line({"state": "stopped", "status": "stopped", "summary": "stopped from chat", "task": "x"}, None).startswith("It did not finish")
+    assert _target("status?") in (None, "_pc_status") and _target("what is chrome") != "_pc"
