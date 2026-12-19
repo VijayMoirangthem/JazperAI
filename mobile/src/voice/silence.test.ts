@@ -14,8 +14,8 @@ describe('SilenceDetector', () => {
   it('ends the recording after a pause that follows real speech', () => {
     const r = run(new SilenceDetector(), [...rep(0.1, 3), ...rep(0.6, 20), ...rep(0.1, 30)]);
     expect(r.verdict).toBe('stop-silence');
-    expect(r.at).toBeGreaterThanOrEqual(2300 + 1300 - 100);     // speech ended at 2.3 s, plus the 1.3 s pause
-    expect(r.at).toBeLessThanOrEqual(2300 + 1300 + 200);
+    expect(r.at).toBeGreaterThanOrEqual(2300 + 800 - 100);     // speech ended at 2.3 s, plus the 0.8 s pause
+    expect(r.at).toBeLessThanOrEqual(2300 + 800 + 200);
   });
 
   it('does not stop in the middle of a sentence (short dips are not the end)', () => {

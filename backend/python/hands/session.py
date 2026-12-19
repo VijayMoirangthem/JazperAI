@@ -8,6 +8,7 @@ States: starting -> running -> (done | stopped | failed). A run waiting on a per
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -78,7 +79,7 @@ class GuardedExecutor:
         if run.actions >= run.limits.max_actions:
             run.killswitch.trigger(f"the limit of {run.limits.max_actions} actions was reached")
             return ExecResult(cmd, error="action limit reached")
-        why = run.blocked_now()
+        why = None if getattr(cmd, "verb", "") == "open" else run.blocked_now()   # `open` launches a named app/link and types into nothing: it is also how the run leaves a blocked window
         if why:
             run.killswitch.trigger(f"stopped: {why}")
             return ExecResult(cmd, error=f"refused: {why}")
@@ -278,6 +279,10 @@ class HandsRun:
             except Exception:  # noqa: BLE001 - a matcher problem means "ask the model"
                 intent = None
             result = await self._instant(intent) if intent else None
+            if result is None and self.live:
+                result = await self._recipe()
+            if result is None and self.live:
+                await self._open_first()
             if result is None:
                 result = await self.brain.run(self.task)
             self.turns, self.status, self.summary = result.turns, result.status, result.summary or ""
@@ -298,6 +303,45 @@ class HandsRun:
             if self.state == "running":
                 self.state = "failed"
             self._changed()
+
+    async def _recipe(self):
+        """Everyday tasks that need no model (open apps and sites, search the web, play on YouTube): done directly, instantly."""
+        from . import recipes
+        from .brain import RunResult
+        steps, unknown = recipes.plan(self.task)
+        if not steps:
+            return None
+        done, errors = [], []
+        for _kind, target in steps:
+            if self.killswitch.stopped:
+                break
+            try:
+                done.append(await asyncio.to_thread(opener.open_target, target))
+                self._emit("instant", f"opened {done[-1]}")
+            except Exception as e:  # noqa: BLE001
+                errors.append(str(e)[:80])
+            await asyncio.sleep(0.4)
+        if not done:
+            return None
+        summary = "opened " + ", ".join(done)
+        if unknown:
+            summary += ". I cannot do this part by myself yet: " + "; ".join(unknown) + " (it needs you, e.g. to log in or pay)"
+        return RunResult("done" if not (unknown or errors) else "unverified", summary=summary[:400], turns=0, commands=len(done))
+
+    _LEADING_OPEN = re.compile(r"^\s*(?:please\s+)?(?:open|launch|start)\s+([A-Za-z0-9][\w .+-]{1,30}?)\s*(?:,|\band then\b|\bthen\b|\band\b|$)", re.I)
+
+    async def _open_first(self) -> None:
+        """A task that starts with "open Chrome, then ...": open it directly (no model, works even when a sensitive window is in front,
+        which would otherwise hold the screen frames), give it a moment to appear, and let the model do the rest."""
+        m = self._LEADING_OPEN.match(self.task)
+        if not m:
+            return
+        try:
+            shown = await asyncio.to_thread(opener.open_target, m.group(1).strip())
+        except Exception:  # noqa: BLE001 - not an app we can open by name: the model handles the task as written
+            return
+        self._emit("instant", f"opened {shown}")
+        await asyncio.sleep(2.5)
 
     async def _instant(self, intent):
         """A request like "open Notepad" or "scroll down": the same lines, gate and executor as a planned turn, but no model call.

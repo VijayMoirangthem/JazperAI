@@ -22,7 +22,7 @@ import { LISTEN_DELAY_MS, shouldListen } from '@/voice/handsFree';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
-import { ArrowDown, ChevronDown, ChevronLeft, ChevronUp, Copy, Pencil, Quote, RefreshCw, Search, Trash2, Volume2, X } from 'lucide-react-native';
+import { Phone, PhoneOff, ArrowDown, ChevronDown, ChevronLeft, ChevronUp, Copy, Pencil, Quote, RefreshCw, Search, Trash2, Volume2, X } from 'lucide-react-native';
 import { Attachment } from '@/api/types';
 import { useChat } from '@/store/chat';
 import { useBots } from '@/store/bots';
@@ -541,6 +541,17 @@ export default function ChatScreen() {
             {muted ? <Text style={styles.mutedTag}>Muted</Text> : null}
           </Pressable>
           <View style={{ flex: 1 }} />
+          <CircleButton
+            label={readAloud && voiceAutoSend && handsFree ? 'End call' : 'Call Jasper'}
+            onPress={() => {
+              const on = !(readAloud && voiceAutoSend && handsFree);
+              useSettings.getState().setVoiceConversation(on);
+              setPaused(false);
+              if (!on) { void stopSpeaking(); void recorder.cancel(); }
+            }}
+          >
+            {readAloud && voiceAutoSend && handsFree ? <PhoneOff size={18} color={theme.colors.danger ?? '#e5484d'} /> : <Phone size={18} color={theme.colors.text} />}
+          </CircleButton>
           <CircleButton label="More" onPress={() => setChatMenu(true)}>
             <Text style={styles.ellipsis}>•••</Text>
           </CircleButton>

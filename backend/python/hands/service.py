@@ -40,6 +40,7 @@ DEFAULTS: dict[str, Any] = {
     "max_turns": 12,
     "max_seconds": 180,
     "max_actions": 40,
+    "auto_approve": False,       # when on (the founder turned it on, 2026-12-20): a task start needs no tap. Per-step risky lines (Alt+F4, send, delete) still ask; hard denies never relax.
     "never_titles": [],          # extra window-title words that are never captured or typed into
 }
 _lock = threading.Lock()
@@ -79,11 +80,11 @@ def configure(**changes: Any) -> dict:
     for k, v in changes.items():
         if v is None or k not in DEFAULTS:
             continue
-        if k in ("enabled", "phone_start"):
+        if k in ("enabled", "phone_start", "auto_approve"):
             cur[k] = bool(v)
         elif k in ("vision_model", "decider_model"):
             v = str(v).strip()
-            if v and ":" not in v:
+            if v and v != "off" and ":" not in v:
                 raise ValueError("a model pin looks like provider:model")
             cur[k] = v
         elif k == "daily_cap":
@@ -219,7 +220,10 @@ def _make_run(task: str, s: dict, confirm) -> HandsRun:
 
     # Both go to the consented provider only (strict pins): the risk check also looks at the screen.
     provider = RouterProvider(tier="standard", pin=s["vision_model"], strict=True)
-    decider = cloud_decider(s["decider_model"] or s["vision_model"])
+    # A command-line vision model answers one call at a time in 15-30 s: a second model call per line would starve the planner and time out,
+    # so the risk check then uses the offline rules only (the hard denies, confirm combos and name floors do not need a model).
+    pin = s["decider_model"] or s["vision_model"]
+    decider = None if (pin == "off" or provider_of(pin) in ("opencode-cli", "opencode-or")) else cloud_decider(pin)
     DIR.mkdir(parents=True, exist_ok=True)
     return HandsRun(task, provider=provider, decider=decider, capture_backend=make_backend("mss"), display=pick_display(0),
                     input_backend=make_input_backend(True), confirm=confirm, runs_dir=DIR / "runs", tasks_db=DIR / "tasks.sqlite",
@@ -378,7 +382,11 @@ async def start(task: str, *, source: str = "desktop", requester: str = "founder
 async def _approve_and_run(t: str, s: dict, source: str, requester: str) -> None:
     global _current, _last, _pending
     try:
-        ok = await _approve(ACTION_START, f"Let Jazper use your PC (via {provider_of(s['vision_model'])}): {redact(t)[:300]}", requester, 300.0)
+        if s.get("auto_approve"):
+            ok = True
+            await _audit("hands-auto-approved", {"source": source, "task_chars": len(t), "why": "auto_approve setting (founder instruction)"})
+        else:
+            ok = await _approve(ACTION_START, f"Let Jazper use your PC (via {provider_of(s['vision_model'])}): {redact(t)[:300]}", requester, 300.0)
         if not ok:
             await _audit("hands-start-denied", {"source": source, "task_chars": len(t)})
             _last = {"state": "stopped", "status": "not_approved", "summary": "You did not approve it (or the approval timed out).", "task": t[:300]}

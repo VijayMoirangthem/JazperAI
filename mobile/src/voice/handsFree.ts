@@ -23,4 +23,4 @@ export function shouldListen(s: HandsFreeState): boolean {
 }
 
 /** Delay before opening the microphone, so the speaker has really stopped (it would otherwise hear the end of its own voice). */
-export const LISTEN_DELAY_MS = 700;
+export const LISTEN_DELAY_MS = 350;

@@ -19,7 +19,7 @@ export interface SilenceOptions {
   maxMs: number;
 }
 
-export const DEFAULT_SILENCE: SilenceOptions = { speechLevel: 0.3, silenceMs: 1300, minSpeechMs: 350, noSpeechMs: 8000, maxMs: 60_000 };
+export const DEFAULT_SILENCE: SilenceOptions = { speechLevel: 0.3, silenceMs: 800, minSpeechMs: 250, noSpeechMs: 8000, maxMs: 60_000 };
 
 export class SilenceDetector {
   private readonly opt: SilenceOptions;

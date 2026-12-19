@@ -41,7 +41,7 @@ FILE_NAME = _FileName()
 
 
 PC_APP = r"(chrome|google chrome|edge|firefox|browser|notepad|calculator|paint|word|excel|powerpoint|vs ?code|spotify|file explorer|explorer|terminal|settings|whatsapp|youtube)"
-PC_TASK = re.compile(rf"^\s*(?:please\s+|can you\s+|could you\s+|jasper[, ]+)*(?:open|launch|start|run|go to|search|type|write|click|play)\b.*\b{PC_APP}\b|\b(on|in|using) (my|the) (pc|computer|laptop|desktop)\b|\b(control|use) my (pc|computer|laptop)\b|\b(my|the) (pc|computer|laptop) (screen|and)\b", re.I)
+PC_TASK = re.compile(rf"^\s*(?:please\s+|can you\s+|could you\s+|jasper[, ]+|hey\s+)*(?:open|launch|start|visit|browse|go to)\s+(?!the\s+\S+\s+(?:doc|file|sheet|pdf)\b)\S.{{0,100}}$|\b(chrome|browser|notepad|bookmyshow|book my show|youtube|netflix|amazon)\b.*\b(open|search|go|type|play|book|watch|click)\b|^\s*(?:please\s+|can you\s+|could you\s+|jasper[, ]+)*(?:open|launch|start|run|go to|search|type|write|click|play)\b.*\b{PC_APP}\b|\b(on|in|using) (my|the) (pc|computer|laptop|desktop)\b|\b(control|use) my (pc|computer|laptop)\b|\b(my|the) (pc|computer|laptop) (screen|and)\b", re.I)
 PC_STATUS = re.compile(r"^\s*(status|what happened|what'?s happening|did it (work|finish|open|run)|is it (done|working|running)|done\??|any (progress|update)|progress)\b", re.I)
 PC_STOP = re.compile(r"^\s*(stop|cancel|abort)\b.*\b(pc|computer|control|task|it)\b", re.I)
 
@@ -83,7 +83,10 @@ async def _pc(text: str) -> AsyncIterator[Event]:
         return
     yield _tool("computer", "Asking to use your PC", "ok", "waiting for your approval")
     rid, summary = None, ""
-    for _ in range(10):  # the approval row is written a moment after start returns
+    auto = bool(hands.settings().get("auto_approve"))
+    if auto:
+        yield {"delta": "Starting on your PC now (auto-approved). Esc twice on the PC, or Stop, ends it at any time."}
+    for _ in range(0 if auto else 10):  # the approval row is written a moment after start returns
         try:
             from memory.db import aio
             rows = await aio.fetch("SELECT request_id::text AS rid, summary FROM shared.hitl_requests WHERE action='computer.control' AND status='pending' ORDER BY created_at DESC LIMIT 1")
@@ -104,7 +107,7 @@ async def _pc(text: str) -> AsyncIterator[Event]:
         if run:
             if not announced:
                 announced = True
-                yield {"delta": "\n\nApproved. Working on your PC now."}
+                yield {"delta": "" if auto else "\n\nApproved. Working on your PC now."}
             for ev in (run.get("events") or [])[seen:]:
                 k, tx = ev.get("kind"), ev.get("text", "")
                 if k in ("blocked", "instant", "confirm", "confirm_result") or (k == "log" and not tx.startswith("turn ")):

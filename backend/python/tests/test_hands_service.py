@@ -251,3 +251,12 @@ def test_pc_status_line_is_truthful():
     assert "could not confirm" in _hands_line(None, {"status": "unverified", "summary": "", "task": "x"})
     assert _hands_line({"state": "stopped", "status": "stopped", "summary": "stopped from chat", "task": "x"}, None).startswith("It did not finish")
     assert _target("status?") in (None, "_pc_status") and _target("what is chrome") != "_pc"
+
+
+def test_recipes_cover_everyday_tasks_without_a_model():
+    from hands.recipes import plan
+    steps, unknown = plan("open chrome , and then book my show and then search for avengers dooms day")
+    assert ("open", "chrome") in steps and any("google.com/search?q=avengers" in t for _, t in steps) and any("bookmyshow" in t for _, t in steps)
+    assert unknown == []
+    assert plan("write a poem in notepad") == ([], ["write a poem in notepad"])
+    assert plan("play arijit singh on youtube")[0][0][1].startswith("https://www.youtube.com/results?search_query=arijit")
