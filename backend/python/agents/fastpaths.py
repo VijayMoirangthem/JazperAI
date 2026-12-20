@@ -123,6 +123,45 @@ async def _pc(text: str) -> AsyncIterator[Event]:
     yield {"delta": "\n\nStill going. Ask me for the status any time."}
 
 
+WEB_INTENT = re.compile(r"\b(book(?:ing)?|tickets?|show ?times?|movies?|flights?|hotels?|train|bus|order|buy|shop(?:ping)?|website|web ?site|browse|google|youtube|bookmyshow|book my show|amazon|flipkart|netflix|swiggy|zomato|go to|visit|search(?: for)?|look ?up|find)\b", re.I)
+WEB_NOT = re.compile(r"\b(e-?mails?|gmail|inbox|drive|docs?|documents?|sheets?|files?|notepad|calculator|excel|word|powerpoint|my pc|my computer|settings|remember|memory|remind)\b|\b(what|who|why|how|when|which)\b.*\?$", re.I)
+
+
+def _web_active():
+    try:
+        from webagent import agent
+        return agent.current()
+    except Exception:  # noqa: BLE001
+        return None
+
+
+async def _web_start(text: str) -> AsyncIterator[Event]:
+    from webagent import agent
+    yield _tool("web", "Browsing for you", "running")
+    sess = await agent.start(text)
+    async for ev in agent.stream(sess):
+        yield ev
+    yield _tool("web", "Browsing for you", "ok", sess.state)
+
+
+async def _web_reply(text: str) -> AsyncIterator[Event]:
+    """A message while the web agent is running or waiting for an answer."""
+    from webagent import agent
+    sess = agent.current()
+    if sess is None:
+        yield {"delta": "That browsing task has ended."}
+        return
+    if re.match(r"^\s*(stop|cancel|abort|quit|never ?mind|close)\b", text, re.I):
+        await sess.stop("stopped by you")
+        yield {"delta": "Stopped. I closed the browser."}
+        return
+    if sess.state == "asking":
+        async for ev in agent.stream(sess, answer=text):
+            yield ev
+        return
+    yield {"delta": f"I'm still working on it (now on {sess.last_url[:70] or 'the first page'}). Say 'stop' to cancel."}
+
+
 async def _pc_status(_: str) -> AsyncIterator[Event]:
     from hands import service as hands
     st = hands.status()
@@ -443,6 +482,10 @@ def match(slug: str, text: str, history=None, attachments=None):
     t = text.strip()
     if len(t) > 400:
         return None
+    if _web_active():
+        return lambda: _web_reply(t)
+    if WEB_INTENT.search(t) and not WEB_NOT.search(t) and len(t.split()) >= 3:
+        return lambda: _web_start(t)
     if PC_STOP.search(t):
         return lambda: _pc_stop(t)
     if PC_STATUS.search(t) and _pc_recent():

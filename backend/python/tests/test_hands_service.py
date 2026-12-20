@@ -237,8 +237,9 @@ def _target(text):
 
 
 def test_chat_fastpath_routes_pc_requests_without_the_model():
-    for t in ("open chrome , and then book my show and then search for avengers dooms day", "open Notepad", "write hello in notepad on my pc"):
+    for t in ("open Notepad", "write hello in notepad on my pc"):
         assert _target(t) == "_pc"
+    assert _target("open chrome , and then book my show and then search for avengers dooms day") == "_web_start"   # browsing goals go to the web agent
     assert _target("stop the pc task") == "_pc_stop"
     for t in ("show me the latest drive files", "search my email for avengers", "what is chrome"):
         assert _target(t) != "_pc"
